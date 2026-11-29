@@ -16,7 +16,7 @@ This project estimates conditional volatility models for four major equity indic
 | Nikkei 225 | `^N225` | Japan |
 | FTSE 100 | `^FTSE` | United Kingdom |
 
-**Sample:** 2 April 2007 – 11 September 2026, approximately 4,800 observations per index. The start date is set by Yahoo Finance's history for `^STOXX50E`; all four indices are restricted to a common start so that estimates remain comparable.
+**Sample:** 2 April 2007 to 11 September 2026, approximately 4,800 observations per index. The start date is set by Yahoo Finance's history for `^STOXX50E`; all four indices are restricted to a common start so that estimates remain comparable.
 
 ---
 
@@ -24,7 +24,7 @@ This project estimates conditional volatility models for four major equity indic
 
 ### Volatility clustering
 
-Daily equity returns are close to serially uncorrelated but far from independent. Large moves cluster: a turbulent day is disproportionately likely to be followed by another. Any model assuming constant variance misstates risk in both directions — too conservative in calm periods, badly too permissive in crises.
+Daily equity returns are close to serially uncorrelated but far from independent. Large moves cluster: a turbulent day is disproportionately likely to be followed by another. Any model assuming constant variance misstates risk in both directions: too conservative in calm periods, badly too permissive in crises.
 
 ### GARCH(1,1)
 
@@ -36,7 +36,7 @@ Substituting the recursion into itself gives
 
 $$\sigma_t^2 = \frac{\omega}{1-\beta} + \alpha\sum_{i=1}^{\infty}\beta^{i-1}\epsilon_{t-i}^2$$
 
-so GARCH(1,1) is an ARCH($\infty$) with geometrically decaying weights. Two parameters generate an infinite sequence — the reason it is preferred to ARCH(q), which would require roughly twenty-two lags to capture the dependence observed here.
+so GARCH(1,1) is an ARCH($\infty$) with geometrically decaying weights. Two parameters generate an infinite sequence. This is why it is preferred to ARCH(q), which would require roughly twenty-two lags to capture the dependence observed here.
 
 | Parameter | Interpretation |
 |---|---|
@@ -54,7 +54,7 @@ $$\sigma_t^2 = \omega + \alpha\epsilon_{t-1}^2 + \gamma\epsilon_{t-1}^2\mathbb{1
 
 Negative shocks receive $\alpha+\gamma$, positive shocks $\alpha$. Persistence becomes $\alpha + \gamma/2 + \beta$, since the indicator fires on half of observations in expectation.
 
-The economic mechanism is contested. Black (1976) attributes it to leverage: a price decline raises the debt-to-equity ratio and hence firm risk. Volatility feedback offers the reverse causality — rising volatility raises required returns, depressing prices immediately.
+The economic mechanism is contested. Black (1976) attributes it to leverage: a price decline raises the debt-to-equity ratio and hence firm risk. Volatility feedback offers the reverse causality: rising volatility raises required returns, depressing prices immediately.
 
 ### Distributional assumptions
 
@@ -121,7 +121,7 @@ Each stage diagnoses a specific failure of the previous specification before int
 | Nikkei | 23.95 | −0.444 | 8.21 |
 | FTSE | 17.83 | −0.429 | 10.37 |
 
-All four series reject normality (Jarque–Bera $p < 10^{-300}$). SPX has the highest kurtosis despite the lowest volatility — calm on average, with the most concentrated tail risk. Its sample minimum of −12.77% is approximately a 10-sigma event under normality.
+All four series reject normality (Jarque–Bera $p < 10^{-300}$). SPX has the highest kurtosis despite the lowest volatility, remaining calm on average with the most concentrated tail risk. Its sample minimum of −12.77% is approximately a 10-sigma event under normality.
 
 ### 5.2 Specification tests
 
@@ -177,7 +177,7 @@ The Nikkei, at 23.9% annualised, followed by SX5E (21.8%), SPX (19.8%) and FTSE 
 
 By point estimate, SPX: a variance half-life of 44 trading days against 18 for the Nikkei.
 
-**This ordering is not statistically established.** The SPX–Nikkei comparison gives $t = 0.91$, $p \approx 0.36$; the 95% confidence intervals overlap substantially. The ranking is invariant across all four specifications tested, which makes sampling noise an unlikely explanation, but it is not invariant to the sample period — FTSE moves from second to last across a 2016 split. Only SPX's position is robust on both dimensions.
+**This ordering is not statistically established.** The SPX–Nikkei comparison gives $t = 0.91$, $p \approx 0.36$; the 95% confidence intervals overlap substantially. The ranking is invariant across all four specifications tested, which makes sampling noise an unlikely explanation, but it is not invariant to the sample period; FTSE moves from second to last across a 2016 split. Only SPX's position is robust on both dimensions.
 
 What the data does establish is that persistence is confined to a narrow band across four markets with different regulatory regimes, investor compositions and trading hours. Volatility clustering appears to be a near-universal property of equity index returns.
 
@@ -185,7 +185,7 @@ What the data does establish is that persistence is confined to a narrow band ac
 
 ### Do crisis periods show clear volatility spikes?
 
-Yes, and the *shape* of the spike differs by episode. The 2008 crisis produces a plateau — volatility between 40% and 60% for roughly nine months. The 2020 crash produces a spike: a higher peak (97% for SPX against 85% in 2008) but back near 20% within months. The 2011 European sovereign debt episode is regional, raising SX5E to 50% while the Nikkei barely responds.
+Yes, and the *shape* of the spike differs by episode. The 2008 crisis produces a plateau, with volatility between 40% and 60% for roughly nine months. The 2020 crash produces a spike: a higher peak (97% for SPX against 85% in 2008) but back near 20% within months. The 2011 European sovereign debt episode is regional, raising SX5E to 50% while the Nikkei barely responds.
 
 ### Does Student-$t$ fit better than normal errors?
 
@@ -197,7 +197,7 @@ A caveat on interpretation. The raw excess kurtosis of 7.7–12.5 does *not* by 
 
 No. Ljung–Box on squared standardised residuals falls from 2,770–6,824 on raw squared returns to 19.8–30.7, a reduction exceeding 99%, and eleven of twelve tests fail to reject white noise. The variance equation is well specified.
 
-Two traces remain. The Nikkei is marginally significant at five and ten lags but not at twenty-two, consistent with the Japan-specific regimes identified above. SPX retains mild autocorrelation in the residuals themselves — a mean-equation artefact, not a variance problem.
+Two traces remain. The Nikkei is marginally significant at five and ten lags but not at twenty-two, consistent with the Japan-specific regimes identified above. SPX retains mild autocorrelation in the residuals themselves. This is a mean-equation artefact, not a variance problem.
 
 ### How different are volatility dynamics across regions?
 
@@ -205,11 +205,11 @@ Less different than expected in persistence, more different than expected in asy
 
 The estimated ARCH coefficient is **zero** for SPX, SX5E and FTSE: positive shocks move conditional variance by nothing at all. The entire response runs through $\gamma$. The Nikkei is the only market with a non-zero response to good news, and even there the asymmetry ratio is roughly six to one.
 
-This is the fifth independent indicator distinguishing Japan from the other three — it also has the lowest raw kurtosis, the smallest skewness, $\lambda$ closest to zero, and the smallest gain from each model refinement. Plausibly its volatility is driven more by currency and monetary-policy shocks, which are two-sided, than by the credit and leverage channels dominant elsewhere.
+This is the fifth independent indicator distinguishing Japan from the other three: it also has the lowest raw kurtosis, the smallest skewness, $\lambda$ closest to zero, and the smallest gain from each model refinement. Plausibly its volatility is driven more by currency and monetary-policy shocks, which are two-sided, than by the credit and leverage channels dominant elsewhere.
 
 ### Overall assessment
 
-The exercise supports three conclusions. Conditional volatility models are necessary, not optional — the ARCH-LM evidence is overwhelming and the VaR backtests show the cost of ignoring it. The distributional and asymmetry extensions earn their parameters both in-sample and out-of-sample. And cross-market differences in persistence, while consistently ordered, are smaller than the shared structure: four very different markets produce remarkably similar volatility dynamics.
+The exercise supports three conclusions. Conditional volatility models are necessary, not optional. The ARCH-LM evidence is overwhelming and the VaR backtests show the cost of ignoring it. The distributional and asymmetry extensions earn their parameters both in-sample and out-of-sample. And cross-market differences in persistence, while consistently ordered, are smaller than the shared structure: four very different markets produce remarkably similar volatility dynamics.
 
 ---
 
@@ -217,9 +217,9 @@ The exercise supports three conclusions. Conditional volatility models are neces
 
 **Archived backtest validation.** The saved notebook contains variance-initialization warnings in the VaR routine. Forecast finiteness and initialization need validation before treating the archived comparison as independently verified; the illustrative figure does not rerun these estimates.
 
-**GARCH cannot distinguish the nature of a shock.** The Nikkei's −12% move on 5 August 2024 was a yen carry-trade unwind — technical, position-driven, resolved within weeks. Comparable moves in 2008 reflected deteriorating credit fundamentals and persisted for a year. The model observes only $\epsilon_t^2$ and propagates both identically. Regime-switching or jump-diffusion specifications address this at substantial cost in complexity.
+**GARCH cannot distinguish the nature of a shock.** The Nikkei's −12% move on 5 August 2024 was a yen carry-trade unwind that was technical and position-driven and resolved within weeks. Comparable moves in 2008 reflected deteriorating credit fundamentals and persisted for a year. The model observes only $\epsilon_t^2$ and propagates both identically. Regime-switching or jump-diffusion specifications address this at substantial cost in complexity.
 
-**Parameters are assumed constant over nineteen years.** The sub-sample results reject this: persistence falls in every market after 2016 while $\gamma$ rises. Recent markets are more reactive to bad news and faster to recover — plausibly reflecting passive flows, algorithmic execution and mechanical deleveraging. A single parameter set describes an average of at least two regimes.
+**Parameters are assumed constant over nineteen years.** The sub-sample results reject this: persistence falls in every market after 2016 while $\gamma$ rises. Recent markets are more reactive to bad news and faster to recover, plausibly reflecting passive flows, algorithmic execution and mechanical deleveraging. A single parameter set describes an average of at least two regimes.
 
 **$\hat\alpha = 0$ sits on a constrained boundary** in three of four markets, where standard asymptotics do not apply exactly. The reported standard errors for $\alpha$ are approximations.
 
