@@ -3,8 +3,6 @@
 Angelina Huang  
 September 2026
 
-[Four-specification visual guide](Four_GARCH_Specifications.md) · [Interactive comparison](Four_GARCH_Specifications.html)
-
 ---
 
 ## 1. Project description
@@ -61,6 +59,25 @@ The economic mechanism is contested. Black (1976) attributes it to leverage: a p
 ### Distributional assumptions
 
 GARCH generates fat unconditional tails through variance mixing even with Gaussian innovations. Whether it generates *enough* is an empirical question, answered by examining the standardised residuals $\hat z_t = \hat\epsilon_t/\hat\sigma_t$. Two extensions are used here: Student-$t$ (one parameter, $\nu$, controlling tail thickness) and Hansen's (1994) skewed Student-$t$ (adding $\lambda$, allowing the two tails to differ).
+
+### Four-specification comparison
+
+| Specification | Standardized shocks | Variance response |
+|---|---|---|
+| Normal GARCH | Normal, symmetric | Equal response to equally sized positive and negative shocks |
+| Student-t GARCH | Symmetric with heavier tails | Same symmetric variance equation as normal GARCH |
+| GJR-GARCH with Student-t shocks | Symmetric with heavier tails | Separate contribution for negative shocks |
+| GJR-GARCH with skewed Student-t shocks | Heavy-tailed, with unequal tail shapes | Same GJR variance equation |
+
+Student-t is a probability distribution, not a t-test. GJR refers to Glosten, Jagannathan, and Runkle.
+
+The distribution plot uses mean-zero, unit-variance shocks and a logarithmic density axis so tail differences remain visible. The Student-t distributions for the second and third models coincide. Holding variance parameters fixed, the response curves for the first two models coincide, as do those for the two GJR models.
+
+![Standardized shock distributions and next-day volatility responses for the four GARCH specifications](../outputs/Four_GARCH_Specifications.png)
+
+The curves use illustrative parameters to isolate the assumptions; they are not fitted forecasts or a ranking of forecasting accuracy.
+
+Illustrative parameters: current daily volatility 1%; $\omega=0.000005$, $\alpha=0.05$, $\beta=0.85$, GJR $\gamma=0.10$, Student-t degrees of freedom $\nu=6$, and Hansen skewed-t shape $\lambda=-0.35$. Return units are decimals. Non-GJR models use $\gamma=0$.
 
 ---
 
@@ -146,6 +163,8 @@ Walk-forward from January 2016, refitting annually, 99% one-day VaR:
 | $t$-GARCH | 1.31% | 2 of 4 | 1 of 4 |
 | GJR-skew$t$ | 1.17% | 0 of 4 | 0 of 4 |
 
+The saved VaR comparison contains three specifications; GJR-$t$ was fitted for the four-model AIC comparison but has no separate VaR row. Violation rates are breach frequencies, not loss thresholds. Christoffersen here tests independence; Kupiec tests coverage. These results support the tested specification in this sample, rather than establishing universal superiority or the smallest volatility forecast error.
+
 ---
 
 ## 6. Conclusions
@@ -196,6 +215,8 @@ The exercise supports three conclusions. Conditional volatility models are neces
 
 ## 7. Limitations
 
+**Archived backtest validation.** The saved notebook contains variance-initialization warnings in the VaR routine. Forecast finiteness and initialization need validation before treating the archived comparison as independently verified; the illustrative figure does not rerun these estimates.
+
 **GARCH cannot distinguish the nature of a shock.** The Nikkei's −12% move on 5 August 2024 was a yen carry-trade unwind — technical, position-driven, resolved within weeks. Comparable moves in 2008 reflected deteriorating credit fundamentals and persisted for a year. The model observes only $\epsilon_t^2$ and propagates both identically. Regime-switching or jump-diffusion specifications address this at substantial cost in complexity.
 
 **Parameters are assumed constant over nineteen years.** The sub-sample results reject this: persistence falls in every market after 2016 while $\gamma$ rises. Recent markets are more reactive to bad news and faster to recover — plausibly reflecting passive flows, algorithmic execution and mechanical deleveraging. A single parameter set describes an average of at least two regimes.
@@ -219,3 +240,5 @@ Glosten, L., Jagannathan, R. and Runkle, D. (1993). On the relation between the 
 Hansen, B. (1994). Autoregressive conditional density estimation. *International Economic Review*, 35(3).  
 Kupiec, P. (1995). Techniques for verifying the accuracy of risk measurement models. *Journal of Derivatives*, 3(2).  
 Nelson, D. (1991). Conditional heteroskedasticity in asset returns: a new approach. *Econometrica*, 59(2).
+
+Implementation: [fitting code](../src/garch_models.py), [VaR code](../src/var_backtest.py), and [saved notebook](../notebooks/garch_analysis.ipynb). Distribution documentation: [arch volatility models](https://arch.readthedocs.io/en/stable/univariate/univariate_volatility_modeling.html) and [Hansen standardized skewed-t](https://arch.readthedocs.io/en/stable/univariate/generated/generated/arch.univariate.SkewStudent.loglikelihood.html).
