@@ -3,6 +3,8 @@
 Angelina Huang  
 September 2026
 
+[Four-specification visual guide](Four_GARCH_Specifications.md) · [Interactive comparison](Four_GARCH_Specifications.html)
+
 ---
 
 ## 1. Project description
