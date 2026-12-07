@@ -4,197 +4,206 @@ Angelina Huang, December 2026
 
 ## Summary
 
-This project builds a walk-forward pairs trading strategy on S&P 500 stocks. Pairs are found with
-Engle-Granger cointegration tests within GICS sub-industries. Parameters are chosen on 2002-2014 and then
-frozen for a 2015-2025 out-of-sample test. All results include transaction costs, short borrowing costs
-and a one-session execution lag.
+- **Goal:** test whether a cointegration pairs strategy makes money after costs.
+- **Setup:** tune on 2002-2014, freeze, then test on 2015-2025.
+- **Realism:** every result includes trading costs, short borrow fees and a one-day execution lag.
 
 | | In-sample 2002-2014 | Out-of-sample 2015-2025 |
 |---|---:|---:|
-| Annualized return before costs | 0.76% | -0.39% |
-| Sharpe ratio before costs | 0.29 | -0.18 |
-| Annualized return after costs | 0.17% | -0.97% |
-| Sharpe ratio after costs | 0.08 | -0.47 |
-| Annualized volatility | 2.77% | 2.02% |
-| Maximum drawdown | -8.5% | -11.7% |
+| Annual return, before costs | 0.76% | -0.39% |
+| Sharpe, before costs | 0.29 | -0.18 |
+| Annual return, after costs | 0.17% | -0.97% |
+| Sharpe, after costs | 0.08 | -0.47 |
+| Annual volatility | 2.77% | 2.02% |
+| Max drawdown | -8.5% | -11.7% |
 | Trades | 805 | 693 |
 | Win rate | 40.9% | 38.8% |
-| Share of trades closed by stop-loss | 54.8% | 57.9% |
-| Annual turnover (traded notional / capital) | 6.2x | 6.4x |
+| Trades closed by stop-loss | 54.8% | 57.9% |
+| Annual turnover | 6.2x | 6.4x |
 
-**The strategy does not make money out of sample, and lower costs would not change that.** The
-out-of-sample loss is present before costs. All 27 out-of-sample threshold configurations
-lose before and after costs. The diagnosis is statistical: most pairs passing the cointegration screen
-are expected false positives, and selected relationships rarely persist into the trading window.
+**Bottom line**
+- The strategy **loses money out of sample, even before costs**.
+- **All 27** threshold settings lose.
+- **Cause:** most selected pairs are statistical false positives, and their relationships don't last.
 
 ## 1. Data
 
-* **Universe.** 503 current S&P 500 constituents with GICS Sub-Industry labels, from a 2026 snapshot.
-  This creates **survivorship bias** because companies that left the index are excluded.
-* **Prices.** Yahoo Finance adjusted daily closes (`yfinance`, `auto_adjust=True`), 3 January 2000 to
-  31 December 2025, 6,539 sessions. Five tickers have no Yahoo data (AES, TECH, FDXF, HONA, VYLR).
-  Overlapping dates match an independent earlier download to within floating-point rounding.
-* **Coverage.** 365 tickers have prices at the start of 2002, rising to 496 by 2025. Stocks enter the
-  sample once they have a complete formation window; future data are never used for eligibility.
+- **Universe:** 503 current S&P 500 stocks with GICS Sub-Industry labels.
+  - This means **survivorship bias**: stocks that left the index are missing.
+- **Prices:** Yahoo Finance adjusted daily closes, Jan 2000 to Dec 2025 (6,539 trading days).
+  - 5 tickers have no data: AES, TECH, FDXF, HONA, VYLR.
+- **Coverage:** 365 stocks at the start of 2002, rising to 496 by 2025.
+  - A stock enters only once it has a full formation window, so no future data is used.
 
 ## 2. Method
 
-**Rolling structure.** Each calendar half-year is a trading period. It is preceded by a formation window
-of 252 sessions (126 and 504 were also tested), giving 26 in-sample and 22 out-of-sample periods.
+**Timeline**
+- Each calendar half-year is one trading period.
+- Before each period comes a **formation window** of 252 days (126 and 504 were also tested).
+- That gives 26 in-sample and 22 out-of-sample periods.
 
-**Pair screening.** Within every GICS Sub-Industry, every pair is tested (about 1,100 tests per
-period, 160,000 in total across three lookbacks). For each pair:
+**Finding pairs** (~1,100 tests per period, ~160,000 in total)
+- Test every pair **within the same sub-industry**.
+- Run the **Engle-Granger test**: regress `log Y` on `log X`, then ADF-test the residual.
+  - Ticker order is alphabetical, not picked to get a lower p-value.
+- Keep a pair if all three hold:
+  - **p-value** below the threshold;
+  - **half-life** of 2-40 days;
+  - **hedge ratio** `beta` > 0.
+- Trade the **20 lowest p-values**, with equal capital each. Idle cash earns nothing.
 
-* Engle-Granger test of `log Y` on `log X` with an intercept, with ADF lags selected by AIC (maximum 5).
-  Ticker order is fixed alphabetically, not chosen to minimize the p-value.
-* OLS hedge ratio `beta`, intercept `alpha`, and the spread's mean and standard deviation.
-* Half-life of mean reversion from an AR(1) regression on the spread.
+**Trading rules**
+- `z = (spread - formation mean) / formation std`, all frozen during trading.
+- **Enter** when `entry <= |z| < stop`.
+- **Exit** on any of:
+  - `|z| <= exit`;
+  - the stop-loss;
+  - the max holding period;
+  - the end of the period.
+- After a stop, the pair can't re-enter until |z| drops below entry.
+- A signal at today's close is traded at **tomorrow's close**.
+- Dollar split: `1/(1+beta)` in Y and `beta/(1+beta)` in X.
 
-Pairs pass when the p-value is below the threshold, the half-life is 2-40 sessions and `beta > 0`.
-The 20 pairs with the lowest p-values are traded with equal capital. Unused capital earns zero.
+**Costs**
+- **5 bps per leg per trade**, covering commission and slippage.
+- **2% a year** on the short position to borrow shares.
 
-**Signal and execution.** `z = (spread - formation mean) / formation std`, with all parameters frozen in
-the trading window. Enter when `entry <= |z| < stop`. Exit on reversion to `|z| <= exit`, at the stop,
-after the maximum holding period, or at the end of the period. After a stop, a pair cannot re-enter
-until `|z|` falls below the entry level. Signals at close *t* execute at close *t+1*. Entry notional is
-split `1/(1+beta)` in Y and `beta/(1+beta)` in X, and share units are then held fixed.
+**Checking the code**
+- 12 unit tests cover:
+  - entry, exit and stop logic;
+  - the execution lag;
+  - hand-calculated P&L and costs;
+  - no look-ahead.
+- **Positive control:** on simulated pairs that truly mean-revert, the engine earns a Sharpe above 1 after costs.
+  - So the real-data losses come from the market, not a bug.
 
-**Costs.** 5 bps of traded notional per leg per execution for commission plus slippage, and 2% a year
-on short market value for borrowing, accrued by calendar day.
+## 3. In-sample optimization (2002-2014)
 
-**Verification.** Twelve unit tests cover the entry, exit and stop state machine, the execution lag,
-hand-calculated profit and cost, calendar-day borrow accrual, absence of look-ahead, cointegration test
-behaviour and half-life estimation. A **positive control** simulates truly cointegrated
-Ornstein-Uhlenbeck pairs, and the engine earns a Sharpe ratio above 1 after costs. The real-data losses
-therefore reflect the data rather than an implementation error.
+**Method**
+- **Step 1:** full grid of p-value {0.01, 0.05, 0.10} x entry {1.5, 2.0, 2.5} x exit {0, 0.25, 0.5}.
+- **Step 2:** tune lookback {126, 252, 504}, stop {3, 4, none} and max holding period {20, 60, none}, one at a time.
+- **Objective:** in-sample net Sharpe.
 
-## 3. In-sample parameter optimization (2002-2014)
+**Chosen settings:** p < 0.05, entry 2.5, exit 0.25, stop 4, no holding limit, 252-day lookback.
 
-Objective: in-sample net Sharpe ratio. Stage 1 is a full grid over the p-value threshold
-{0.01, 0.05, 0.10}, entry {1.5, 2.0, 2.5} and exit {0, 0.25, 0.5}. Stage 2 varies, one at a time, the
-lookback {126, 252, 504}, stop {3, 4, none} and maximum holding period {20, 60, none}.
-
-**Frozen configuration:** p < 0.05, entry 2.5, exit 0.25, stop 4, no holding limit, 252-session lookback.
-
-Observations:
-
-* p-value thresholds of 0.05 and 0.10 give **identical** results. More than 20 pairs pass in every period,
-  so the threshold does not bind and only the ranking matters.
-* The best in-sample net Sharpe ratio is only 0.08. Eleven of the 27 stage-1 configurations
-  have negative in-sample net Sharpe ratios.
-* A tighter stop at 3 is the worst setting, with a net Sharpe ratio of -0.39 and 78% of trades stopped.
-  Removing the stop changes little. Many spreads keep diverging after entry.
+**What we saw**
+- p = 0.05 and 0.10 give **identical** results: over 20 pairs always pass, so only the ranking matters.
+- The best net Sharpe is only **0.08**, and **11 of 27** settings are negative even in-sample.
+- A tight stop at 3 is the worst setting: Sharpe **-0.39**, with 78% of trades stopped out.
 
 ## 4. Out-of-sample results (2015-2025)
 
-The frozen configuration loses 10.2% cumulatively (-0.97% a year), with a -11.7% maximum drawdown.
-Over the full 2002-2025 history, $1 grows to $1.057 before costs and falls to $0.919 after costs. Most
-of the out-of-sample loss occurs in 2023-2024 (-5.1% and -2.5% after costs).
+**Headline**
+- Cumulative loss of **-10.2%** (-0.97% a year); max drawdown **-11.7%**.
+- Most of the loss is in **2023** (-5.1%) and **2024** (-2.5%).
+- Full 2002-2025 history: $1 grows to **$1.057** before costs but falls to **$0.919** after costs.
 
-**Sensitivity analysis.** The out-of-sample grid was run after freezing and was not used for selection.
-Across 27 configurations, the net Sharpe ratio ranges from -0.63 to -0.36 and the gross Sharpe ratio from
--0.28 to -0.07. The conclusion does not depend on the thresholds chosen.
+**Threshold sensitivity** (27 settings, run after freezing)
+- Net Sharpe ranges from **-0.63 to -0.36**.
+- Gross Sharpe ranges from **-0.28 to -0.07**.
+- No choice of thresholds fixes it.
 
-**Costs.** Cost drag is about 0.6% of capital a year. With zero commission and slippage (borrow
-fees kept) the out-of-sample annual return is still -0.66%; before all costs it is -0.39%. At 10 bps the in-sample result also turns negative.
+**Costs**
+- Costs take about **0.6% a year**.
+- With zero commission and slippage (borrow fees kept), the return is still **-0.66%** a year.
+- At 10 bps per leg, the in-sample result also turns negative.
 
-**Execution lag.** Same-close execution (lag 0) improves the out-of-sample Sharpe ratio only from
--0.47 to -0.44, so the result does not depend on the conservative one-day delay.
+**Execution lag**
+- Trading at the same close (no lag) only moves Sharpe from **-0.47 to -0.44**.
 
-## 5. Why the edge is missing
+## 5. Why there is no edge
 
-**(a) False discoveries dominate the screen.** If no pair were truly cointegrated, about 5% of tests would
-still pass at p < 0.05. Of the 53,800 tests, 8.6% pass, so roughly 58% of passing pairs would be expected
-by chance. Benjamini-Hochberg false discovery rate control leaves an average of only **3.1 pairs per period**,
-and Holm correction leaves 1.2, while the strategy trades 20. In 2023-2025 the pass rate is
-3.4-7.6% per period, close to the chance level.
+**(a) Most "cointegrated" pairs are false positives**
+- With no real pairs at all, ~5% would still pass at p < 0.05 by chance.
+- Actual pass rate: **8.6%** of 53,800 tests, so ~**58%** of passes are expected to be luck.
+- After multiple-testing correction, the number of surviving pairs per period is:
+  - **3.1** with Benjamini-Hochberg;
+  - **1.2** with Holm;
+  - versus the **20** the strategy trades.
+- In 2023-2025 the pass rate is **3.4-7.6%**, close to pure chance.
 
-**(b) Relationships rarely persist.** Re-testing the 440 out-of-sample pairs on their own six-month
-trading windows, only **9.3%** still have p < 0.05. Shorter windows have less statistical power, so this
-understates persistence somewhat. However, the median absolute change in the hedge ratio is 46%, which
-also indicates that the formation relationship did not hold. Over half of all trades close at the stop.
+**(b) Relationships don't last**
+- Re-testing the 440 out-of-sample pairs on their own six-month trading window: only **9.3%** still pass.
+  - Shorter windows have less test power, so this understates persistence a bit.
+- The hedge ratio moves by a median **46%**, which confirms the relationship changed.
+- That's why **over half** of trades hit the stop-loss.
 
-**(c) Correlation is not cointegration.** In the 2015H1 formation window, the rank correlation between return
-correlation and Engle-Granger p-value is only -0.09. Of 54 pairs with return correlation above 0.8, only 3
-are cointegrated at 5%.
+**(c) Correlation is not cointegration**
+- 2015H1 window: the rank correlation between return correlation and p-value is only **-0.09**.
+- Of 54 pairs with return correlation above 0.8, only **3** are cointegrated.
 
-**(d) Consistency with the literature.** Gatev, Goetzmann and Rouwenhorst (2006) report large excess
-returns from 1962-2002. Do and Faff (2010, 2012) show that these returns declined sharply after the 1990s
-and are largely eliminated by realistic trading costs. The rolling three-year gross Sharpe ratio here
-is mostly between 0 and 0.8 from 2007 to 2015. After 2015 it falls below zero repeatedly, reaching its
-lowest levels in 2023-2025, which is consistent with continued decline.
+**(d) It matches the literature**
+- **Gatev et al. (2006):** strong pairs trading returns over 1962-2002.
+- **Do and Faff (2010, 2012):** those returns shrank after the 1990s and mostly vanish after costs.
+- **Here:** rolling 3-year gross Sharpe is mostly 0-0.8 in 2007-2015, often below 0 after 2015, lowest in 2023-2025.
 
 ## 6. Limitations
 
-* **Survivorship bias.** A current-constituent universe excludes companies that left the index. This
-  usually overstates pairs trading returns, because failed firms often cause permanent divergence.
-* **Prices.** Adjusted closes are research prices, not executable quotes. Constant per-leg costs ignore
-  size, liquidity and time-varying spreads.
-* **Shorting.** Borrow availability and recalls are not modelled. Cash earns no interest.
-* **Holdout independence.** Earlier versions of this project examined 2015-2025. It is a
-  chronological holdout for this pipeline, but not a fully independent one.
-* **Optimization.** Stage 2 is a single coordinate pass, not a full factorial search. The 504-session
-  lookback has one fewer in-sample period because data begin in 2000.
+- **Survivorship bias:** only current members. This usually makes pairs trading look *better* than it was.
+- **Prices:** adjusted closes, not real quotes; cost is fixed regardless of size or liquidity.
+- **Shorting:** no borrow limits or recalls; cash earns no interest.
+- **Holdout:** earlier versions of this project looked at 2015-2025, so it's not a perfectly clean test.
+- **Optimization:** step 2 is one pass, not a full grid. The 504-day lookback has one fewer in-sample period.
 
-## 7. Possible extensions
+## 7. Next steps
 
-* Point-in-time index membership to remove survivorship bias.
-* FDR-controlled selection that trades only statistically supported pairs, accepting fewer trades.
-* Dynamic hedge ratios, for example a Kalman filter, to address the hedge-ratio instability in section 5(b).
-* Johansen tests or symmetric Engle-Granger tests that do not depend on regression direction.
+- Use **point-in-time** index membership to remove survivorship bias.
+- Trade only pairs that survive **FDR correction**, even if that means fewer trades.
+- Use a **dynamic hedge ratio** (e.g., a Kalman filter).
+- Try **Johansen** or two-way Engle-Granger tests that don't depend on direction.
 
-## 8. Reproduction
+## 8. Reproduce
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest tests          # 12 tests, including the positive control
-python src/pipeline.py          # screening (cached in data/screens), optimization, out-of-sample run
-python src/plots.py             # figures in outputs/
+python -m pytest tests          # 12 tests
+python src/pipeline.py          # screening, optimization, out-of-sample run
+python src/plots.py             # charts in outputs/
 ```
 
-`notebooks/pairs_trading_analysis.ipynb` walks through every step and reads the saved outputs. Set
-`RERUN = True` to recompute them.
+The notebook `notebooks/pairs_trading_analysis.ipynb` walks through every step.
+Set `RERUN = True` to recompute.
 
 ## Appendix A. Key concepts
 
-| Concept | Meaning and role in this project |
+| Concept | In one line |
 |---|---|
-| Log prices and returns | Prices are modelled in logs, so the hedge ratio links percentage moves and the spread is a log price ratio. Daily returns are differences of log prices. |
-| Correlation vs cointegration | Correlation describes co-movement of **returns**; cointegration says a combination of **price levels** is stationary, so a gap tends to close. High correlation does not imply cointegration (section 5c). |
-| ADF test | Augmented Dickey-Fuller test of a unit root. Individual log prices should fail to reject (non-stationary); a tradable spread should reject (stationary). |
-| Engle-Granger test | Two steps: regress `log Y` on `log X` by OLS, then test the residual (the spread) for a unit root with ADF-type critical values. |
-| Hedge ratio | The OLS slope `beta`. Holding one dollar-unit of Y against `beta` units of X removes the common trend and leaves the spread. |
-| Z-score | The spread measured in formation-period standard deviations. It turns the spread into a scale-free signal for entry and exit thresholds. |
-| Mean reversion and half-life | A stationary spread drifts back to its mean. The AR(1) half-life measures how fast; pairs reverting in under 2 or over 40 sessions are excluded. |
-| Backtesting | Replaying the rules on history using only information available at each date: frozen formation parameters and a one-session execution lag. |
-| Transaction costs and slippage | Commission plus the gap between the observed price and the achieved fill, modelled as 5 bps per leg per execution, plus short borrow fees. |
-| Sharpe ratio | Annualized mean daily return divided by annualized volatility. Cash earns zero, so no risk-free rate is subtracted. |
-| Maximum drawdown | Largest peak-to-trough fall of the cumulative equity curve. |
-| Turnover | Traded notional divided by capital per year. It drives cost drag: about 6.3x turnover at 5 bps costs about 0.3% a year, and short borrow adds about 0.3%. |
-| In-sample vs out-of-sample | Parameters are chosen on 2002-2014 only and then frozen; 2015-2025 measures whether the choice generalizes. |
-| Overfitting | Choosing among many configurations rewards luck. The best in-sample Sharpe of 0.08 out of 27 configurations is consistent with noise, and it did not survive out of sample. |
-| Multiple testing bias | Testing about 1,100 pairs per period at 5% produces about 55 false passes even with no real relationships. Section 5a quantifies this with Benjamini-Hochberg and Holm corrections. |
-| Survivorship bias | Using today's index members excludes firms that failed or were removed, which tends to flatter backtests. |
+| Log prices and returns | We work with log prices, so the spread is a log price ratio; returns are daily log changes. |
+| Correlation vs cointegration | Correlation = returns move together. Cointegration = the price gap keeps closing. Correlation does not imply cointegration (5c). |
+| ADF test | Tests for a unit root. A single stock price should look non-stationary; a tradable spread should look stationary. |
+| Engle-Granger test | Regress `log Y` on `log X`, then test whether the residual (the spread) is stationary. |
+| Hedge ratio | The regression slope `beta`: how much X to hold against Y to cancel the common trend. |
+| Z-score | The spread measured in standard deviations, giving scale-free entry and exit levels. |
+| Mean reversion and half-life | A stationary spread drifts back to its mean; the half-life says how fast. We keep 2-40 days. |
+| Backtesting | Replaying the rules on history using only information available at that time. |
+| Transaction costs and slippage | Commission plus the gap between quoted and filled price: 5 bps per leg, plus borrow fees. |
+| Sharpe ratio | Annual return divided by annual volatility (cash earns zero here). |
+| Maximum drawdown | The biggest peak-to-trough fall of the equity curve. |
+| Turnover | Traded value / capital per year. ~6.3x at 5 bps costs ~0.3% a year; borrow adds ~0.3%. |
+| In-sample vs out-of-sample | Tune on 2002-2014, then test frozen on 2015-2025 to check the result generalizes. |
+| Overfitting | Picking the best of many settings rewards luck. Our best in-sample Sharpe (0.08) didn't survive out of sample. |
+| Multiple testing bias | ~1,100 tests at 5% give ~55 false passes per period even with no real pairs (5a). |
+| Survivorship bias | Using today's index members skips firms that failed or left, which flatters backtests. |
 
-## Appendix B. Coverage of the project guide
+## Appendix B. Project guide checklist
 
-| Guide item | Where it is delivered |
+| Guide item | Where |
 |---|---|
 | Heatmap or table of candidate pairs | `outputs/pvalue_heatmap.png`, `outputs/selected_pairs.csv` |
 | Cointegration p-value table | `outputs/cointegration_pvalues_top30.csv` |
 | Spread chart | `outputs/example_pair_spread.png` |
 | Z-score chart with thresholds | `outputs/example_pair_zscore.png` |
-| Backtest equity curve and portfolio cumulative return | `outputs/equity_curve_gross_vs_net.png` |
+| Equity curve / portfolio cumulative return | `outputs/equity_curve_gross_vs_net.png` |
 | Trade log | `outputs/trade_log.csv` |
 | In-sample vs out-of-sample table | `outputs/performance_is_vs_oos.csv` |
 | Sharpe, return, volatility, drawdown, win rate, average trade return, turnover | `outputs/performance_is_vs_oos.csv` |
-| Entry/exit threshold sensitivity | `outputs/sensitivity_entry_exit_is.png`, `outputs/sensitivity_entry_exit_oos.png`, `outputs/oos_grid_search.csv` |
-| Parameters optimized (p-value, entry, exit, lookback, stop, holding period) | `outputs/is_grid_search.csv`, `outputs/is_secondary_parameters.csv` |
+| Entry/exit sensitivity | `outputs/sensitivity_entry_exit_is.png`, `outputs/sensitivity_entry_exit_oos.png`, `outputs/oos_grid_search.csv` |
+| Parameter optimization | `outputs/is_grid_search.csv`, `outputs/is_secondary_parameters.csv` |
 | Transaction cost assumption | `outputs/cost_sensitivity.csv`, `outputs/cost_sensitivity.png` |
-| Does high correlation imply cointegration? | Section 5c, `outputs/correlation_vs_cointegration.png`. No. |
-| Do pairs remain cointegrated out of sample? | Section 5b, `outputs/oos_cointegration_persistence.csv`. Rarely (9%). |
-| How sensitive is performance to thresholds? | Section 4. Levels shift a little, but all 27 configurations lose out of sample. |
+| Does correlation imply cointegration? | **No.** Section 5c, `outputs/correlation_vs_cointegration.png` |
+| Do pairs stay cointegrated out of sample? | **Rarely (9%).** Section 5b, `outputs/oos_cointegration_persistence.csv` |
+| How sensitive is performance to thresholds? | **A little, but all 27 settings lose.** Section 4 |
 
 ## References
 
