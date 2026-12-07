@@ -1,0 +1,6 @@
+# Kaggle data (2.7 GB) and cached features: re-download with the command in README
+data/raw/
+data/processed/
+catboost_info/
+# Local design notes
+docs/
