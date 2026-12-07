@@ -6,7 +6,7 @@ import pandas as pd
 import seaborn as sns
 
 from data import OUTPUTS, TARGET
-from eda import DAYS_EMPLOYED_PLACEHOLDER, default_rate_by
+from eda import DAYS_PLACEHOLDER, default_rate_by
 
 REPAID, DEFAULT = "#4C72B0", "#C44E52"
 
@@ -57,7 +57,7 @@ def plot_correlation(df, cols):
     """Spearman correlation: rank-based, so the extreme income and placeholder values do not dominate."""
     data = df[cols].copy()
     if "DAYS_EMPLOYED" in data:
-        data["DAYS_EMPLOYED"] = data["DAYS_EMPLOYED"].replace(DAYS_EMPLOYED_PLACEHOLDER, np.nan)
+        data["DAYS_EMPLOYED"] = data["DAYS_EMPLOYED"].replace(DAYS_PLACEHOLDER, np.nan)
     corr = data.corr(method="spearman")
     fig, ax = plt.subplots(figsize=(10, 8))
     sns.heatmap(corr, mask=np.triu(np.ones_like(corr, dtype=bool), k=1), cmap="RdBu_r", center=0,
@@ -107,3 +107,37 @@ def plot_default_rates(df):
     axes[0].legend()
     fig.tight_layout()
     return _save(fig, "default_rate_by_group.png")
+
+
+def plot_univariate_auc(uni, top=20, id_col="SK_ID_CURR"):
+    """Top-N single-feature CV AUCs, with the ID column added as a no-signal reference."""
+    s = pd.concat([uni.head(top), uni[uni["feature"] == id_col]]).drop_duplicates("feature").iloc[::-1]
+    colors = np.where(s["feature"] == id_col, "grey", REPAID)
+    fig, ax = plt.subplots(figsize=(8, 7))
+    ax.barh(s["feature"], s["auc"], color=colors)
+    ax.axvline(0.5, color="black", lw=1, ls=":", label="random (0.5)")
+    ax.set_xlim(0.45, max(0.75, s["auc"].max() + 0.02))
+    ax.set_xlabel("5-fold CV AUC using this feature alone")
+    ax.set_title(f"Single-feature AUC: top {top} (grey = ID, should be ~0.5)")
+    ax.legend(loc="lower right")
+    return _save(fig, "univariate_auc.png")
+
+
+def plot_adversarial(importance, auc, dev, test, top=10):
+    """Left: which features tell dev and test apart. Right: the clearest example, contract type mix."""
+    imp = importance.head(top).iloc[::-1]
+    mix = pd.concat({"dev": dev["NAME_CONTRACT_TYPE"].value_counts(normalize=True),
+                     "test": test["NAME_CONTRACT_TYPE"].value_counts(normalize=True)}, axis=1)
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5), gridspec_kw={"width_ratios": [1.4, 1]})
+    axes[0].barh(imp.index, 100 * imp.values, color=DEFAULT)
+    axes[0].set_xlabel("Share of total gain (%)")
+    axes[0].set_title(f"Dev vs test classifier: AUC {auc:.2f} (0.5 = no shift)")
+    (100 * mix).T.plot.bar(stacked=True, ax=axes[1], color=[REPAID, DEFAULT], rot=0)
+    axes[1].set_ylabel("Share of loans (%)")
+    axes[1].set_title("Contract type mix")
+    for i, col in enumerate(mix.columns):
+        axes[1].text(i, 100, f"revolving {100 * mix.loc['Revolving loans', col]:.1f}%", ha="center", va="bottom")
+    axes[1].set_ylim(0, 110)
+    axes[1].legend(loc="lower center")
+    fig.tight_layout()
+    return _save(fig, "adversarial_shift.png")

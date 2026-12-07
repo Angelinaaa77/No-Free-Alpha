@@ -5,7 +5,7 @@ import pandas as pd
 
 from data import ID, TARGET
 
-DAYS_EMPLOYED_PLACEHOLDER = 365243  # ~1,000 years: a code for "not employed", not a real duration
+DAYS_PLACEHOLDER = 365243  # ~1,000 years: Home Credit code for "no date", not a real duration
 
 
 def categorical_columns(df):
@@ -52,7 +52,7 @@ def default_rate_by(df, col, bins=None, q=None):
 
 def anomaly_table(df):
     """Suspicious values found during EDA. Fixes are applied in preprocessing, not here."""
-    placeholder = df["DAYS_EMPLOYED"] == DAYS_EMPLOYED_PLACEHOLDER
+    placeholder = df["DAYS_EMPLOYED"] == DAYS_PLACEHOLDER
     income_sorted = df["AMT_INCOME_TOTAL"].nlargest(2).tolist()
     rows = [
         ("DAYS_EMPLOYED = 365243", placeholder.sum(),

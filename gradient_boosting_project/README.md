@@ -6,7 +6,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 2 of 8 done). Results will be added as each stage is finished.
+> Status: in progress (Stage 3 of 8 done). Results will be added as each stage is finished.
 
 ## EDA highlights (dev set)
 
@@ -15,6 +15,13 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - Strongest single signals are the external credit scores: lowest `EXT_SOURCE_3` quintile defaults **~5x** more than the highest.
 - No feature correlates with the target beyond **|0.17|**: the signal is spread out, which suits boosted trees.
 - `DAYS_EMPLOYED = 365243` is a placeholder for **18%** of applicants (pensioners), fixed in preprocessing.
+
+## Leakage and shift checks
+
+- **No leakage found.** Best single-feature CV AUC is **0.66** (`EXT_SOURCE_3`); the ID column scores **0.50**.
+- Secondary tables: only **17 of 1.7M** bureau rows are dated after the application (clipped to 0).
+- **Test set is a different population:** a dev-vs-test classifier reaches **AUC 0.86**. Revolving loans drop from **9.5%** to **0.9%**, and loans are shorter.
+  - Holdout AUC measures same-population performance; the Kaggle score measures performance after the shift.
 
 ## Validation design
 
@@ -44,8 +51,10 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     ├── src/
     │   ├── data.py           load tables, downcast dtypes, holdout split
     │   ├── eda.py            variable types, missing summary, anomalies
+    │   ├── preprocess.py     anomaly fixes, category encoding, logistic regression pipeline
+    │   ├── leakage.py        single-feature AUC, future-date check, adversarial validation
     │   └── plots.py          all figures
-    ├── tests/                holdout leakage checks
+    ├── tests/                holdout split and preprocessing checks
     ├── outputs/              figures and result tables
     ├── reports/              written report
     └── requirements.txt

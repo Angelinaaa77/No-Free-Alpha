@@ -4,10 +4,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
 SEED = 42
 HOLDOUT_SIZE = 0.20
+N_FOLDS = 5
 ID, TARGET = "SK_ID_CURR", "TARGET"
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,11 @@ def split_dev_holdout(train, holdout_ids):
     """Return (dev, holdout). Dev is the only data used for CV, features and tuning."""
     mask = train[ID].isin(holdout_ids)
     return train[~mask].reset_index(drop=True), train[mask].reset_index(drop=True)
+
+
+def make_folds(y):
+    """The one fixed set of 5 stratified folds used by every model and check in the project."""
+    return list(StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED).split(np.zeros(len(y)), y))
 
 
 def load_application():

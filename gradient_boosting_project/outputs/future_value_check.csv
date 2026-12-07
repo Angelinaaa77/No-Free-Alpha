@@ -1,0 +1,14 @@
+table,column,rows,future_rows,max_value,placeholder_365243_pct
+bureau,DAYS_CREDIT,1716428,0,0.0,0.0
+bureau,DAYS_ENDDATE_FACT,1082775,0,0.0,0.0
+bureau,DAYS_CREDIT_UPDATE,1716428,17,372.0,0.0
+bureau_balance,MONTHS_BALANCE,27299925,0,0.0,0.0
+POS_CASH_balance,MONTHS_BALANCE,10001358,0,-1.0,0.0
+credit_card_balance,MONTHS_BALANCE,3840312,0,-1.0,0.0
+previous_application,DAYS_DECISION,1670214,0,-1.0,0.0
+previous_application,DAYS_FIRST_DRAWING,997149,0,-2.0,93.71157169089072
+previous_application,DAYS_FIRST_DUE,997149,0,-2.0,4.07612102103096
+previous_application,DAYS_LAST_DUE,997149,0,-2.0,21.182491282646826
+previous_application,DAYS_TERMINATION,997149,0,-2.0,22.655891947943587
+installments_payments,DAYS_INSTALMENT,13605401,0,-1.0,0.0
+installments_payments,DAYS_ENTRY_PAYMENT,13602496,0,-1.0,0.0
