@@ -291,3 +291,14 @@ def join_features(df, blocks):
     out = out[[*df.columns, *out.columns.difference(df.columns, sort=False)]]
     assert len(out) == len(df) and out[ID].equals(df[ID]), "join changed the applicant rows"
     return out
+
+
+# Bureau-enquiry counters whose meaning shifts between dev and test (Section 5.5); no CV value (7.3)
+SHIFTED_COLUMNS = ["AMT_REQ_CREDIT_BUREAU_MON", "AMT_REQ_CREDIT_BUREAU_QRT"]
+
+
+def build_matrix(app):
+    """Final feature set for cleaned application rows (dev, holdout or test): ratios + every
+    secondary-table block, minus the shifted columns. Same rows, same order."""
+    blocks = [table_features(name) for name in TABLES]
+    return join_features(application_features(app), blocks).drop(columns=SHIFTED_COLUMNS)

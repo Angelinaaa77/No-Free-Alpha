@@ -53,3 +53,10 @@ def test_linear_preprocessor_handles_missing_and_unseen():
     out = out.toarray() if hasattr(out, "toarray") else out
     assert np.isfinite(out).all()
     assert out.shape[0] == 2
+
+
+def test_rf_and_catboost_inputs_keep_missing():
+    from preprocess import to_codes, to_strings
+    df = pd.DataFrame({"c": pd.Categorical(["x", None, "y"], categories=["x", "y"])})
+    assert to_codes(df, ["c"]).c.isna().tolist() == [False, True, False]
+    assert to_strings(df, ["c"]).c.tolist() == ["x", "missing", "y"]

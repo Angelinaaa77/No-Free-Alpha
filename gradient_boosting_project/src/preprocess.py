@@ -40,6 +40,22 @@ def to_categorical(df, reference, cat_cols):
     return df
 
 
+def to_codes(df, cat_cols):
+    """Random forest input: categories -> integer codes, missing stays NaN (sklearn trees accept NaN)."""
+    df = df.copy()
+    for col in cat_cols:
+        df[col] = df[col].cat.codes.astype("float32").replace(-1, np.nan)
+    return df
+
+
+def to_strings(df, cat_cols):
+    """CatBoost input: categories as plain strings, missing as its own 'missing' level."""
+    df = df.copy()
+    for col in cat_cols:
+        df[col] = df[col].astype(object).fillna("missing").astype(str)
+    return df
+
+
 class QuantileClipper(BaseEstimator, TransformerMixin):
     """Clip each column to its [lower, upper] quantiles, learned on the training fold only."""
 

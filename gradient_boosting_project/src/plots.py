@@ -179,3 +179,20 @@ def plot_feature_steps(steps, filename="feature_steps_cv_auc.png"):
     ax.set_xlabel("5-fold CV AUC (line = mean, dots = folds, bracket = gain over the row above)")
     ax.set_title("Adding feature blocks one at a time (fixed LightGBM)")
     return _save(fig, filename)
+
+
+def plot_optuna_history(trials, filename="optuna_history.png"):
+    """CV AUC of each finished trial and the best-so-far line; pruned trials marked on the axis."""
+    done = trials[trials["state"] == "COMPLETE"]
+    pruned = trials[trials["state"] == "PRUNED"]
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    ax.scatter(done["number"], done["value"], color=REPAID, s=22, label="finished trial (5-fold CV AUC)")
+    ax.plot(done["number"], done["value"].cummax(), color=DEFAULT, label="best so far")
+    lo = done["value"].min()
+    ax.scatter(pruned["number"], [lo - 0.0015] * len(pruned), marker="x", color="grey", s=18,
+               label=f"pruned early ({len(pruned)})")
+    ax.set_xlabel("trial")
+    ax.set_ylabel("CV AUC")
+    ax.set_title("Optuna search for LightGBM")
+    ax.legend(loc="lower right")
+    return _save(fig, filename)

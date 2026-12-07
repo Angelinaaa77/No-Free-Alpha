@@ -40,3 +40,25 @@ def test_validation_rows_are_never_trained_on():
     res = run_cv("memorizer", Memorizer(), X, y)
     assert not np.isnan(res["oof"]).any()
     assert res["oof_auc"] == 0.5  # every validation row is unseen -> constant 0.5
+
+
+def test_early_stopping_cv_scores_every_row():
+    import lightgbm as lgb
+    from models import ES_FRACTION
+    rng = np.random.default_rng(1)
+    X = pd.DataFrame({"a": rng.normal(size=600), "b": rng.normal(size=600)})
+    y = pd.Series((X.a + rng.normal(size=600) > 1).astype(int))
+    res = run_cv("es", lgb.LGBMClassifier(n_estimators=300, verbose=-1), X, y, early_stopping=True)
+    assert not np.isnan(res["oof"]).any() and len(res["n_trees"]) == 5
+    assert all(1 <= n <= 300 for n in res["n_trees"]) and 0 < ES_FRACTION < 0.5
+    assert res["oof_auc"] > 0.7  # signal in `a` is found
+
+
+def test_catboost_runs_in_cv_with_categories():
+    from models import catboost_fixed
+    rng = np.random.default_rng(2)
+    X = pd.DataFrame({"a": rng.normal(size=300), "c": rng.choice(["x", "y", "missing"], size=300)})
+    y = pd.Series((X.a > 0.5).astype(int))
+    for es in (False, True):
+        res = run_cv("cb", catboost_fixed(["c"], iterations=50), X, y, early_stopping=es)
+        assert not np.isnan(res["oof"]).any()

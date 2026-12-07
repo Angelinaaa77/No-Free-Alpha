@@ -6,7 +6,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 5 of 8 done). Results will be added as each stage is finished.
+> Status: in progress (Stage 6 of 8 done). Results will be added as each stage is finished.
 
 ## EDA highlights (dev set)
 
@@ -42,6 +42,24 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - Repayment history (`bureau`, installments, earlier applications) beats anything stated on the application.
 - `CREDIT_TERM` (credit / annuity) scores **0.669** alone, vs 0.59 for the loan amount.
 - The two shifted bureau-enquiry columns add nothing in CV (+0.0001 when dropped), so they are removed: **498 final features**.
+
+## Model comparison (498 features, 5-fold CV AUC)
+
+| Model | CV AUC | 5-fold CV time |
+|---|---|---|
+| Random forest | 0.7684 ± 0.0022 | 12 min |
+| Logistic regression | 0.7800 ± 0.0018 | 4 min |
+| CatBoost (500 trees) | 0.7874 ± 0.0013 | 10 min |
+| LightGBM (500 trees) | 0.7894 ± 0.0014 | 4 min |
+| XGBoost (500 trees) | 0.7902 ± 0.0013 | 4 min |
+| CatBoost, early stopping | 0.7906 ± 0.0008 | 30 min |
+| **LightGBM, Optuna-tuned** | **0.7930 ± 0.0012** | 13 min |
+| Blend: tuned LightGBM + XGBoost + CatBoost | **0.7937 ± 0.0009** | 49 min |
+
+- With the same budget the three boosting libraries are within **0.003** of each other. LightGBM beats logistic regression by **+0.009** in all 5 folds.
+- Optuna (23 trials) prefers **small, heavily regularized trees** (8 leaves, 700+ rows per leaf): **+0.0036** over fixed parameters.
+- Early stopping uses 10% of each training fold, never the validation fold, so CV scores stay honest.
+- The blend adds only +0.0007: the models rank applicants almost alike (Spearman 0.95-0.97).
 
 ## Leakage and shift checks
 
@@ -81,7 +99,8 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── preprocess.py     anomaly fixes, category encoding, logistic regression pipeline
     │   ├── leakage.py        single-feature AUC, future-date check, adversarial validation
 │   ├── features.py       application ratios, secondary-table aggregates, cached joins
-    │   ├── models.py         shared CV routine, baselines, fixed LightGBM for feature tests
+    │   ├── models.py         shared CV routine, all models, early stopping, rank blend
+│   ├── tune.py           Optuna search for LightGBM (run once, results in outputs/)
     │   └── plots.py          all figures
     ├── tests/                holdout split, preprocessing, CV and feature checks
     ├── outputs/              figures and result tables
@@ -99,4 +118,5 @@ kaggle competitions download -c home-credit-default-risk -p data/raw
 unzip data/raw/home-credit-default-risk.zip -d data/raw
 
 pytest tests
+python src/tune.py --trials 60 --timeout 6000   # optional: redo the Optuna search (~1.5 h on CPU)
 ```
