@@ -1,19 +1,25 @@
 # GARCH Models for Global Equity Indices
 
-Conditional volatility models for four major equity indices, with out-of-sample VaR validation.
+Volatility models for four equity indices, tested with out-of-sample 99% VaR backtests.
 
-**Indices:** S&P 500 (`^GSPC`), EURO STOXX 50 (`^STOXX50E`), Nikkei 225 (`^N225`), FTSE 100 (`^FTSE`)  
-**Period:** April 2007 – September 2026 (~4,800 observations per index)
+- **Indices:** S&P 500 (`^GSPC`), EURO STOXX 50 (`^STOXX50E`), Nikkei 225 (`^N225`), FTSE 100 (`^FTSE`)
+- **Period:** April 2007 to September 2026 (~4,800 observations per index)
 
 ## Key findings
 
-**Volatility level and volatility persistence rank in opposite orders.** The Nikkei is the most volatile market unconditionally (23.9% annualised) but has the shortest memory (half-life 18 days). SPX is the least volatile (19.8%) but the most persistent (44 days).
+**High volatility does not mean persistent volatility.**
+- Nikkei: most volatile (**23.9%** annualised) but shortest memory (half-life **18 days**).
+- SPX: less volatile (**19.8%**) but most persistent (half-life **44 days**).
 
-**Good news moves variance by nothing.** In three of four markets the estimated ARCH coefficient is zero: only negative shocks raise conditional variance. The Nikkei alone responds to positive shocks, and even there the asymmetry ratio is 6:1.
+**Good news does not move variance.**
+- In 3 of 4 markets the fitted ARCH coefficient is **zero**: only negative shocks raise variance.
+- Only the Nikkei reacts to positive shocks, and its negative-to-positive response ratio is still **6:1**.
 
-**Persistence differences are not statistically established.** The SPX–Nikkei comparison gives t = 0.91. The ranking is invariant to model specification but not to sample period — FTSE moves from second to last across a 2016 split.
+**Persistence differences are not statistically significant.**
+- SPX vs Nikkei: **t = 0.91**.
+- The ranking holds across model specifications but not across sample periods: FTSE drops from **second to last** after a 2016 split.
 
-**Model choice has material consequences for risk measurement.** Out-of-sample at 99% confidence:
+**Model choice changes the risk numbers.** Out-of-sample 99% VaR:
 
 | Specification | Violation rate | Backtests failed |
 |---|---|---|
@@ -21,19 +27,19 @@ Conditional volatility models for four major equity indices, with out-of-sample 
 | t-GARCH | 1.31% | 3 of 8 |
 | GJR-skewt | 1.17% | 0 of 8 |
 
-Normal innovations breach at twice the nominal rate — red-zone territory under a Basel traffic-light framework.
+- Normal shocks breach at **twice** the nominal rate: red zone under a Basel traffic-light framework.
 
 ## Method
 
-Seven stages, each diagnosing a specific failure before fixing it:
+Seven stages. Each one diagnoses a failure before fixing it.
 
-1. **Data** — log returns, summary statistics. No calendar alignment across markets.
-2. **Specification tests** — ARCH-LM rejects constant variance in all 16 tests; Ljung-Box on squared returns exceeds that on returns by 40–80×.
-3. **GARCH(1,1)** — persistence, half-life, standard errors.
-4. **Student-t** — standardised residuals retain excess kurtosis of 1.4–2.0 under normality.
-5. **GJR-skewt** — residual skewness of −0.37 to −0.62 is untouched by symmetric models.
-6. **Cross-market comparison** — sub-sample robustness, news impact curves.
-7. **VaR backtesting** — Kupiec and Christoffersen, walk-forward from 2016.
+1. **Data:** log returns and summary statistics. No calendar alignment across markets.
+2. **Specification tests:** ARCH-LM rejects constant variance in **all 16 tests**; Ljung-Box on squared returns is **40 to 80x** larger than on returns.
+3. **GARCH(1,1):** persistence, half-life, standard errors.
+4. **Student-t:** standardised residuals under normality still have excess kurtosis of **1.4 to 2.0**.
+5. **GJR-skewt:** residual skewness of **−0.37 to −0.62** is untouched by symmetric models.
+6. **Cross-market comparison:** sub-sample robustness and news impact curves.
+7. **VaR backtesting:** Kupiec and Christoffersen tests, walk-forward from 2016.
 
 ## Structure
 
@@ -57,8 +63,11 @@ Seven stages, each diagnosing a specific failure before fixing it:
     pip install -r requirements.txt
     jupyter lab notebooks/garch_analysis.ipynb
 
-The notebook runs top to bottom. Data is cached in `data/index_returns.csv`; Yahoo Finance revises history over time, so the cached snapshot is what reproduces the reported figures exactly.
+- The notebook runs top to bottom.
+- Data is cached in `data/index_returns.csv`. Yahoo Finance revises history, so this snapshot is what reproduces the reported figures exactly.
 
 ## Limitations
 
-GARCH cannot distinguish the nature of a shock — the Nikkei's −12% yen carry unwind in August 2024 and comparable moves during the 2008 credit crisis enter the model identically. Parameters are held constant across nineteen years, which the sub-sample results reject. Persistence differences across markets are not statistically significant.
+- **GARCH ignores what caused a shock.** The Nikkei's −12% yen carry unwind (August 2024) and similar moves in the 2008 credit crisis enter the model the same way.
+- **Parameters are fixed across nineteen years.** The sub-sample results reject this.
+- **Persistence differences across markets are not statistically significant.**
