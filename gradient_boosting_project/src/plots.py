@@ -160,3 +160,22 @@ def plot_cv_results(summary, filename, title="5-fold CV AUC"):
     ax.set_xlabel("AUC (bar = mean, dots = individual folds)")
     ax.set_title(title)
     return _save(fig, filename)
+
+
+def plot_feature_steps(steps, filename="feature_steps_cv_auc.png"):
+    """Cumulative CV AUC as feature blocks are added in order (top to bottom), folds as dots."""
+    fold_cols = [c for c in steps.columns if c.startswith("fold_")]
+    fig, ax = plt.subplots(figsize=(9, 0.7 * len(steps) + 1.5))
+    y = np.arange(len(steps))[::-1]
+    ax.plot(steps["cv_auc_mean"], y, color=REPAID, marker="o", zorder=2)
+    for yi, (_, row) in zip(y, steps.iterrows()):
+        folds = row[fold_cols].astype(float)
+        ax.scatter(folds, [yi] * len(folds), color="black", s=12, zorder=3)
+        gain = "" if np.isnan(row["gain"]) else f"  ({row['gain']:+.4f})"
+        ax.text(folds.max() + 0.002, yi, f"{row['cv_auc_mean']:.4f}{gain}   {int(row['n_features'])} features",
+                va="center")
+    ax.set_yticks(y, steps["model"])
+    ax.set_xlim(steps[fold_cols].min().min() - 0.01, steps[fold_cols].max().max() + 0.035)
+    ax.set_xlabel("5-fold CV AUC (line = mean, dots = folds, bracket = gain over the row above)")
+    ax.set_title("Adding feature blocks one at a time (fixed LightGBM)")
+    return _save(fig, filename)

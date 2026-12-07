@@ -6,7 +6,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 4 of 8 done). Results will be added as each stage is finished.
+> Status: in progress (Stage 5 of 8 done). Results will be added as each stage is finished.
 
 ## EDA highlights (dev set)
 
@@ -25,6 +25,23 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 | LightGBM, default parameters | **0.7547 ± 0.0014** |
 
 - LightGBM beats logistic regression in **all 5 folds**, with no tuning or feature engineering yet.
+
+## Feature engineering (5-fold CV AUC, fixed untuned LightGBM)
+
+| Features | Count | CV AUC | Gain |
+|---|---|---|---|
+| application table | 121 | 0.7567 | |
+| + ratio features | 138 | 0.7639 | +0.0071 |
+| + bureau (with bureau_balance) | 227 | 0.7741 | +0.0103 |
+| + previous_application | 411 | 0.7802 | +0.0061 |
+| + installments_payments | 441 | 0.7866 | +0.0063 |
+| + POS_CASH_balance | 468 | 0.7876 | +0.0010 |
+| + credit_card_balance | 500 | **0.7893 ± 0.0007** | +0.0017 |
+
+- Secondary tables add **+0.033 AUC**, and every block improves all 5 folds. That is 4x the gain from switching logistic regression to LightGBM.
+- Repayment history (`bureau`, installments, earlier applications) beats anything stated on the application.
+- `CREDIT_TERM` (credit / annuity) scores **0.669** alone, vs 0.59 for the loan amount.
+- The two shifted bureau-enquiry columns add nothing in CV (+0.0001 when dropped), so they are removed: **498 final features**.
 
 ## Leakage and shift checks
 
@@ -63,9 +80,10 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── eda.py            variable types, missing summary, anomalies
     │   ├── preprocess.py     anomaly fixes, category encoding, logistic regression pipeline
     │   ├── leakage.py        single-feature AUC, future-date check, adversarial validation
-    │   ├── models.py         shared CV routine, baseline models
+│   ├── features.py       application ratios, secondary-table aggregates, cached joins
+    │   ├── models.py         shared CV routine, baselines, fixed LightGBM for feature tests
     │   └── plots.py          all figures
-    ├── tests/                holdout split, preprocessing and CV checks
+    ├── tests/                holdout split, preprocessing, CV and feature checks
     ├── outputs/              figures and result tables
     ├── reports/              written report
     └── requirements.txt

@@ -44,6 +44,14 @@ def lightgbm_default():
     return lgb.LGBMClassifier(random_state=SEED, verbose=-1)
 
 
+def lightgbm_fixed():
+    """Fixed, untuned LightGBM used as the measuring stick for feature engineering.
+    Enough trees for hundreds of features; no early stopping, which would peek at the validation fold.
+    Each tree sees half the features, so many weak features cannot crowd out the strong ones."""
+    return lgb.LGBMClassifier(n_estimators=500, learning_rate=0.05, num_leaves=31, colsample_bytree=0.5,
+                              random_state=SEED, verbose=-1)
+
+
 def run_cv(name, model, X, y, folds=None):
     """Fit a fresh copy of `model` on each training fold and score the held-out fold.
     Returns a dict with fold AUCs, overall out-of-fold (OOF) AUC, OOF predictions and fit time."""
