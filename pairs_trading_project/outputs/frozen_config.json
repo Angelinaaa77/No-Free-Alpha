@@ -1,0 +1,12 @@
+{
+  "pvalue_max": 0.05,
+  "entry": 2.5,
+  "exit": 0.25,
+  "stop": 4.0,
+  "max_hold": 10000,
+  "lookback": 252,
+  "n_pairs": 20,
+  "cost_bps": 5.0,
+  "borrow_rate": 0.02,
+  "lag": 1
+}
