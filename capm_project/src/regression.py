@@ -1,3 +1,4 @@
+"""CAPM regressions: full-sample estimates, detailed summary, sub-periods and daily vs monthly."""
 import pandas as pd
 import numpy as np
 import statsmodels.api as sm

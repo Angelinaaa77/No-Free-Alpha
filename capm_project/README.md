@@ -1,52 +1,38 @@
 # CAPM Analysis: 10 U.S. Stocks
 
-**Path:** `~/Desktop/Student projects/capm_project/`
+Estimates market beta for 10 U.S. stocks from 10 different sectors with the Capital Asset Pricing Model,
+then tests where CAPM works and where it breaks.
 
-Estimating market beta for 10 U.S. stocks across different GICS sectors using the Capital Asset Pricing Model (CAPM). The project tests whether beta correctly captures systematic risk and evaluates CAPM's assumptions through residual diagnostics, rolling beta analysis, and robustness checks.
+- **Stocks:** AAPL, JPM, AMZN, XOM, CAT, JNJ, PG, NEE, AMT, GOOG
+- **Market:** S&P 500 · **Risk-free rate:** 3-month T-bill (FRED)
+- **Period:** Jan 2015 to Dec 2025 (2,764 trading days)
 
-## Stocks
-AAPL, JPM, AMZN, XOM, CAT, JNJ, PG, NEE, AMT, GOOG
+## Key findings
 
-## Period
-January 2015 – December 2025 (2,764 trading days)
+- Betas range from **0.49 (JNJ)** to **1.20 (AAPL)**: defensive sectors below 1, growth and cyclical sectors above 1.
+- **3 of 10** stocks (AAPL, AMZN, GOOG) have significant alpha, so CAPM misses something for growth stocks.
+- Beta **changes over time** and spikes in crises, breaking CAPM's constant-beta assumption.
+- Residuals have **fat tails** (kurtosis 6.8 to 19.0 vs 3 for a normal) and volatility clustering.
+- The beta > 1 / beta < 1 split is the same with **daily or monthly** data.
 
-## Folder Structure
+![Beta comparison](outputs/beta_comparison.png)
+
+## Project structure
+
 ```
-capm_project/
-├── README.md
-├── requirements.txt
-├── data/
-│   ├── stock_prices.csv
-│   ├── market_prices.csv
-│   └── risk_free_rate.csv
-├── notebooks/
-│   └── capm_analysis.ipynb
-├── outputs/
-│   ├── scatter_plots.png
-│   ├── residual_plots.png
-│   ├── rolling_beta.png
-│   ├── beta_comparison.png
-│   ├── sml.png
-│   ├── capm_results.csv
-│   ├── regression_summary.csv
-│   ├── daily_vs_monthly.csv
-│   └── time_window_comparison.csv
-├── reports/
-│   └── CAPM_Report.md
-└── src/
-    ├── data_loader.py
-    ├── regression.py
-    └── plots.py
+data/        saved prices and risk-free rate (so results are reproducible)
+src/         data_loader.py, regression.py, plots.py
+notebooks/   capm_analysis.ipynb (main walkthrough, calls src/)
+outputs/     charts and result tables
+reports/     CAPM_Report.md
 ```
 
-## Key Findings
-- Betas range from 0.49 (JNJ) to 1.20 (AAPL), matching economic intuition across sectors
-- 3 stocks (AAPL, AMZN, GOOG) show statistically significant alpha, suggesting CAPM is incomplete for growth stocks
-- Rolling beta analysis reveals betas are time-varying and spike during crises, violating CAPM's constant-beta assumption
-- Residuals exhibit fat tails (kurtosis up to 8.4) and volatility clustering
-- Results are robust to daily vs monthly data frequency
+## Reproduce
 
-## Setup
-```
+```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+Open `notebooks/capm_analysis.ipynb` with the `.venv` kernel and run all cells.
+It uses the saved data by default; set `DOWNLOAD = True` to pull fresh data.

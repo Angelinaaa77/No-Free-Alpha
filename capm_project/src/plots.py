@@ -1,3 +1,4 @@
+"""Charts for the CAPM analysis. Each function shows the figure and, if save_path is given, saves it."""
 import numpy as np
 import matplotlib.pyplot as plt
 import statsmodels.api as sm
@@ -100,8 +101,8 @@ def plot_beta_bar(results_df, save_path=None):
     plt.show()
 
 
-def plot_sml(results_df, excess_stock, excess_market, rf_daily, save_path=None):
-    """Plot the Security Market Line with theoretical prediction."""
+def plot_sml(results_df, excess_stock, excess_market, save_path=None):
+    """Plot the Security Market Line in excess-return space: E[R_i - R_f] = beta_i * E[R_m - R_f]."""
     avg_excess_returns = excess_stock.mean() * 252
 
     plt.figure(figsize=(10, 6))
@@ -111,10 +112,10 @@ def plot_sml(results_df, excess_stock, excess_market, rf_daily, save_path=None):
         plt.annotate(ticker, (results_df.loc[ticker, 'Beta'], avg_excess_returns[ticker]),
                      textcoords='offset points', xytext=(8, 5), fontsize=10)
 
-    rf_annual = rf_daily.mean() * 252
+    # Both axes are in excess returns, so the line passes through the origin (no rf term).
     avg_market_excess = excess_market.mean() * 252
     x_line = np.linspace(0, 1.5, 100)
-    y_line = rf_annual + x_line * avg_market_excess
+    y_line = x_line * avg_market_excess
     plt.plot(x_line, y_line, color='red', linestyle='--', linewidth=2, label='Theoretical SML')
 
     plt.xlabel('Beta')
