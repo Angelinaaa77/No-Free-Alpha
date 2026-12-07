@@ -141,3 +141,22 @@ def plot_adversarial(importance, auc, dev, test, top=10):
     axes[1].legend(loc="lower center")
     fig.tight_layout()
     return _save(fig, "adversarial_shift.png")
+
+
+def plot_cv_results(summary, filename, title="5-fold CV AUC"):
+    """Mean CV AUC per model (bar) with each fold as a dot, so fold-to-fold spread is visible."""
+    s = summary.sort_values("cv_auc_mean")
+    fold_cols = [c for c in s.columns if c.startswith("fold_")]
+    fig, ax = plt.subplots(figsize=(8, 0.9 * len(s) + 1.5))
+    y = np.arange(len(s))
+    ax.barh(y, s["cv_auc_mean"], color=REPAID, alpha=0.8)
+    for i, (_, row) in enumerate(s.iterrows()):
+        ax.scatter(row[fold_cols].astype(float), [i] * len(fold_cols), color="black", s=14, zorder=3)
+        ax.text(row[fold_cols].astype(float).max() + 0.002, i, f"{row['cv_auc_mean']:.4f} ± {row['cv_auc_std']:.4f}",
+                va="center")
+    ax.set_yticks(y, s["model"])
+    lo = s[fold_cols].min().min()
+    ax.set_xlim(lo - 0.02, s[fold_cols].max().max() + 0.03)
+    ax.set_xlabel("AUC (bar = mean, dots = individual folds)")
+    ax.set_title(title)
+    return _save(fig, filename)

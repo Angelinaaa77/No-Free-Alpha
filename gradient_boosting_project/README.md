@@ -6,7 +6,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 3 of 8 done). Results will be added as each stage is finished.
+> Status: in progress (Stage 4 of 8 done). Results will be added as each stage is finished.
 
 ## EDA highlights (dev set)
 
@@ -15,6 +15,16 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - Strongest single signals are the external credit scores: lowest `EXT_SOURCE_3` quintile defaults **~5x** more than the highest.
 - No feature correlates with the target beyond **|0.17|**: the signal is spread out, which suits boosted trees.
 - `DAYS_EMPLOYED = 365243` is a placeholder for **18%** of applicants (pensioners), fixed in preprocessing.
+
+## Results so far (5-fold CV AUC, application table only)
+
+| Model | CV AUC |
+|---|---|
+| EXT_SOURCE mean rule (no training) | 0.7164 ± 0.0023 |
+| Logistic regression | 0.7473 ± 0.0013 |
+| LightGBM, default parameters | **0.7547 ± 0.0014** |
+
+- LightGBM beats logistic regression in **all 5 folds**, with no tuning or feature engineering yet.
 
 ## Leakage and shift checks
 
@@ -53,8 +63,9 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── eda.py            variable types, missing summary, anomalies
     │   ├── preprocess.py     anomaly fixes, category encoding, logistic regression pipeline
     │   ├── leakage.py        single-feature AUC, future-date check, adversarial validation
+    │   ├── models.py         shared CV routine, baseline models
     │   └── plots.py          all figures
-    ├── tests/                holdout split and preprocessing checks
+    ├── tests/                holdout split, preprocessing and CV checks
     ├── outputs/              figures and result tables
     ├── reports/              written report
     └── requirements.txt
