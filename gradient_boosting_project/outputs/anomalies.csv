@@ -1,0 +1,6 @@
+issue,rows,note
+DAYS_EMPLOYED = 365243,44143,placeholder for pensioners/unemployed; default rate 5.4% vs 8.7%
+ORGANIZATION_TYPE = 'XNA',44143,same rows as the DAYS_EMPLOYED placeholder
+CODE_GENDER = 'XNA',2,unknown gender; absent from test set
+AMT_INCOME_TOTAL max,1,"117,000,000 vs next largest 18,000,090"
+OBS_30_CNT_SOCIAL_CIRCLE max,1,value 348; median is 0

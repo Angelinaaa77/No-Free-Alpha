@@ -6,7 +6,15 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress. Results will be added as each stage is finished.
+> Status: in progress (Stage 2 of 8 done). Results will be added as each stage is finished.
+
+## EDA highlights (dev set)
+
+- **8.1%** default rate: accuracy is meaningless, so we rank by AUC.
+- **67 of 120** columns have missing values; missingness itself predicts default (housing data missing: **8.6%** vs **7.0%**).
+- Strongest single signals are the external credit scores: lowest `EXT_SOURCE_3` quintile defaults **~5x** more than the highest.
+- No feature correlates with the target beyond **|0.17|**: the signal is spread out, which suits boosted trees.
+- `DAYS_EMPLOYED = 365243` is a placeholder for **18%** of applicants (pensioners), fixed in preprocessing.
 
 ## Validation design
 
@@ -34,7 +42,9 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   └── holdout_ids.csv   locked holdout split
     ├── notebooks/            home_credit_analysis.ipynb
     ├── src/
-    │   └── data.py           load tables, downcast dtypes, holdout split
+    │   ├── data.py           load tables, downcast dtypes, holdout split
+    │   ├── eda.py            variable types, missing summary, anomalies
+    │   └── plots.py          all figures
     ├── tests/                holdout leakage checks
     ├── outputs/              figures and result tables
     ├── reports/              written report

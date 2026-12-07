@@ -19,11 +19,10 @@ HOLDOUT_IDS = ROOT / "data" / "holdout_ids.csv"
 
 def downcast(df):
     """Shrink numeric dtypes: float64 -> float32, int64 -> smallest int. Roughly halves memory."""
-    for col in df.select_dtypes("float64").columns:
-        df[col] = df[col].astype("float32")
+    dtypes = {col: "float32" for col in df.select_dtypes("float64").columns}
     for col in df.select_dtypes("int64").columns:
-        df[col] = pd.to_numeric(df[col], downcast="integer")
-    return df
+        dtypes[col] = pd.to_numeric(df[col], downcast="integer").dtype
+    return df.astype(dtypes).copy()  # copy() merges the per-column blocks astype leaves behind
 
 
 def load_table(name, **kwargs):

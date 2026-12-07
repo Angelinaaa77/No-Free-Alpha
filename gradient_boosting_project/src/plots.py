@@ -1,0 +1,109 @@
+"""All project figures. Each function saves a png to outputs/ and returns the figure."""
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+from data import OUTPUTS, TARGET
+from eda import DAYS_EMPLOYED_PLACEHOLDER, default_rate_by
+
+REPAID, DEFAULT = "#4C72B0", "#C44E52"
+
+
+def set_style():
+    sns.set_theme(style="whitegrid", context="notebook")
+    plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 150, "savefig.bbox": "tight"})
+
+
+def _save(fig, name):
+    OUTPUTS.mkdir(exist_ok=True)
+    fig.savefig(OUTPUTS / name)
+    return fig
+
+
+def plot_target_distribution(df):
+    counts = df[TARGET].value_counts().sort_index()
+    fig, ax = plt.subplots(figsize=(6, 4))
+    bars = ax.bar(["Repaid (0)", "Default (1)"], counts.values, color=[REPAID, DEFAULT])
+    for bar, n in zip(bars, counts.values):
+        ax.text(bar.get_x() + bar.get_width() / 2, n, f"{n:,}\n({n / counts.sum():.1%})", ha="center", va="bottom")
+    ax.set_ylabel("Applications")
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_ylim(0, counts.max() * 1.18)
+    ax.set_title("Target distribution (dev set)")
+    return _save(fig, "target_distribution.png")
+
+
+def plot_missing(summary, top=25):
+    """Top-N missing columns. AVG/MODE/MEDI versions of a housing stat share one bar (same missing rows)."""
+    s = summary.assign(group=summary["column"].str.replace(r"_(AVG|MODE|MEDI)$", "_*", regex=True))
+    s = s.drop_duplicates("group").head(top).iloc[::-1]
+    higher = s["default_rate_missing"] > s["default_rate_present"]
+    fig, ax = plt.subplots(figsize=(8, 8))
+    ax.barh(s["group"], s["missing_pct"], color=np.where(higher, DEFAULT, REPAID))
+    ax.set_xlabel("Missing (%)")
+    ax.set_xlim(0, 100)
+    ax.set_title(f"Top {top} missing columns (_* = AVG/MODE/MEDI triplet)")
+    ax.legend(
+        handles=[plt.Rectangle((0, 0), 1, 1, color=DEFAULT), plt.Rectangle((0, 0), 1, 1, color=REPAID)],
+        labels=["missing rows default more", "missing rows default less"],
+        loc="lower right",
+    )
+    return _save(fig, "missing_values.png")
+
+
+def plot_correlation(df, cols):
+    """Spearman correlation: rank-based, so the extreme income and placeholder values do not dominate."""
+    data = df[cols].copy()
+    if "DAYS_EMPLOYED" in data:
+        data["DAYS_EMPLOYED"] = data["DAYS_EMPLOYED"].replace(DAYS_EMPLOYED_PLACEHOLDER, np.nan)
+    corr = data.corr(method="spearman")
+    fig, ax = plt.subplots(figsize=(10, 8))
+    sns.heatmap(corr, mask=np.triu(np.ones_like(corr, dtype=bool), k=1), cmap="RdBu_r", center=0,
+                vmin=-1, vmax=1, annot=True, fmt=".2f", annot_kws={"size": 8}, ax=ax, cbar_kws={"shrink": 0.7})
+    ax.set_title("Spearman correlation: target and selected variables")
+    return _save(fig, "correlation_heatmap.png")
+
+
+def plot_key_distributions(df):
+    """Density of the strongest numeric signals, split by target."""
+    data = df.assign(AGE_YEARS=-df["DAYS_BIRTH"] / 365.25)
+    cols = ["EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3", "AGE_YEARS"]
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7))
+    for ax, col in zip(axes.flat, cols):
+        for label, color, name in [(0, REPAID, "Repaid"), (1, DEFAULT, "Default")]:
+            sns.kdeplot(data.loc[data[TARGET] == label, col].dropna(), ax=ax, color=color, label=name,
+                        fill=True, alpha=0.25, common_norm=False)
+        ax.set_title(col)
+        ax.set_xlabel("")
+    axes[0, 0].legend()
+    fig.suptitle("Distributions by target (each curve integrates to 1)")
+    fig.tight_layout()
+    return _save(fig, "key_distributions.png")
+
+
+def plot_default_rates(df):
+    """Default rate across age bands, EXT_SOURCE_3 quintiles, and education."""
+    base = df[TARGET].mean()
+    data = df.assign(AGE_YEARS=-df["DAYS_BIRTH"] / 365.25)
+    panels = [
+        ("Age (years)", default_rate_by(data, "AGE_YEARS", bins=[20, 30, 40, 50, 60, 70])),
+        ("EXT_SOURCE_3 quintile", default_rate_by(data, "EXT_SOURCE_3", q=5)),
+        ("Education", default_rate_by(data, "NAME_EDUCATION_TYPE").sort_values("default_rate")),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+    for ax, (title, t) in zip(axes, panels):
+        labels = [str(i) for i in t.index]
+        if title.startswith("EXT"):
+            labels = [f"Q{i + 1}" for i in range(len(t))]
+        ax.bar(labels, 100 * t["default_rate"], color=REPAID)
+        ax.axhline(100 * base, color=DEFAULT, ls="--", lw=1, label=f"overall {base:.1%}")
+        ax.set_title(title)
+        ax.set_ylabel("Default rate (%)")
+        ax.tick_params(axis="x", rotation=30)
+        for lbl in ax.get_xticklabels():
+            lbl.set_horizontalalignment("right")
+    axes[0].legend()
+    fig.tight_layout()
+    return _save(fig, "default_rate_by_group.png")
