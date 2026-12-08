@@ -264,3 +264,20 @@ def plot_importance(importance, feature_block, block_share, top=25, filename="fe
     a2.set_xlabel("share of total gain")
     a2.set_title("Gain by source table")
     return _save(fig, filename)
+
+
+def plot_calibration(y, preds, filename="imbalance_calibration.png"):
+    """Reliability curve: mean predicted probability vs observed default rate in 20 equal-size bins.
+    A calibrated model sits on the diagonal."""
+    fig, ax = plt.subplots(figsize=(6, 5.5))
+    for name, p in preds.items():
+        bins = pd.qcut(p, 20, duplicates="drop")
+        cal = pd.DataFrame({"p": p, "y": np.asarray(y)}).groupby(bins, observed=True).mean()
+        ax.plot(cal.p, cal.y, marker="o", ms=4, label=name)
+    lim = max(ax.get_xlim()[1], ax.get_ylim()[1])
+    ax.plot([0, lim], [0, lim], "k--", lw=1, label="perfect calibration")
+    ax.set_xlabel("mean predicted probability (bin)")
+    ax.set_ylabel("observed default rate (bin)")
+    ax.set_title("Calibration on dev out-of-fold predictions")
+    ax.legend(fontsize=9)
+    return _save(fig, filename)

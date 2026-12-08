@@ -46,7 +46,60 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
    - The final model uses a lower learning rate (0.02) with the tree count from early stopping.
 5. **Blend:** equal-weight average of the three boosted models' ranks. No weights are fitted, so it cannot overfit the folds.
 
-## The seven questions
+## Method and theory
+
+### Gradient boosting decision trees
+
+- **The model is a sum of small trees on the log-odds scale:** $F(x) = F_0 + \eta \sum_m f_m(x)$, with $p = \sigma(F)$.
+- **Each new tree corrects the current errors.**
+  - It is fit to the gradient of binary log loss: $g_i = p_i - y_i$, with curvature $h_i = p_i(1-p_i)$.
+  - Leaf values take a Newton step, $w^* = -G/(H+\lambda)$, where $G$ and $H$ sum $g_i$ and $h_i$ over the leaf.
+  - A split is kept only if its gain beats $\gamma$:
+    $$\tfrac{1}{2}\left[\tfrac{G_L^2}{H_L+\lambda} + \tfrac{G_R^2}{H_R+\lambda} - \tfrac{G^2}{H+\lambda}\right] - \gamma$$
+- **The learning rate $\eta$ shrinks each step.** Smaller steps need more trees but average out single-tree noise (final model: 0.02 with 3,600 trees).
+- **Boosting vs random forest.**
+  - Boosting cuts *bias* with shallow trees grown in sequence. Random forest cuts *variance* by averaging deep independent trees.
+  - With many weak signals, bias matters more, which is why random forest ranked last.
+- **Why trees suit this data:**
+  - each split learns where missing values go;
+  - only the order of values matters, so no scaling is needed;
+  - paths of splits capture interactions automatically.
+- **Library differences:**
+  - LightGBM grows leaf-wise on histograms;
+  - XGBoost grows level-wise;
+  - CatBoost grows symmetric trees and encodes categories with ordered target statistics.
+
+### Regularization
+
+| Setting | What it limits | Default | Chosen |
+|---|---|---|---|
+| learning rate ($\eta$) | step per tree | 0.1 | 0.02 (final) |
+| trees, by early stopping | total fitting | 100 | 3,608 |
+| `num_leaves` | tree size / interaction depth | 31 | 8 |
+| `min_child_samples` | smallest leaf | 20 | 700 |
+| `min_split_gain` ($\gamma$) | weakest allowed split | 0 | 0.55 |
+| `reg_lambda` / `reg_alpha` | leaf values (L2 / L1) | 0 / 0 | 0.036 / 0.12 |
+| `colsample_bytree` | features per tree | 1.0 | 0.28 |
+| `subsample` | rows per tree | 1.0 | 0.83 |
+
+- **Optuna chose strong limits on tree structure and weak penalties on leaf values.**
+  - With 498 weak features, the overfitting risk is splitting on noise, not extreme leaf values.
+- **The result:** +0.0044 CV AUC over the fixed settings with the same early stopping, in all 5 folds.
+- Logistic regression uses an L2 penalty with $C = 1$; a range of 0.01 to 1 changed AUC by less than 0.0005.
+
+## Things to look at: the guide's seven questions
+
+The project guide asks seven questions. Short answers first, then the evidence for each.
+
+| # | Question | Short answer |
+|---|---|---|
+| 1 | Which features are most predictive? | The external credit scores (`EXT_MEAN` leads by 2x). Then loan term, annuity, bureau debt ratio and remaining POS instalments. |
+| 2 | Does adding secondary tables improve AUC? | Yes, +0.025 CV AUC. Every table improves all 5 folds; repayment history matters most. |
+| 3 | How does LightGBM compare with logistic regression? | Better on every split: +0.013 CV, +0.0135 holdout, +0.015 Kaggle private. Still a smaller gain than feature engineering. |
+| 4 | Are some variables leaking information? | No leakage found. 17 future-dated bureau rows were clipped; two shifted enquiry columns were dropped. |
+| 5 | How does class imbalance affect threshold choice? | The 0.5 cut-off catches 6% of defaults. The right cut-off is near the 8% base rate (0.17 for best F1), set by business costs. Re-weighting the defaults barely moves AUC (±0.0007) but inflates probabilities 2-4x. |
+| 6 | Is the model stable across validation folds? | Yes: fold std 0.0012. The same fold is hardest for 9 of 10 models, and model rankings hold fold by fold. |
+| 7 | What types of customers are most often misclassified? | Missed defaults look safe (older, longer employed, good scores, many pensioners). False alarms look like real defaulters. |
 
 ### 1. Which features are most predictive?
 
@@ -63,7 +116,7 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
 - **Demographics:** age, employment length, education and organization type.
 - **Gain vs SHAP:** gain importance agrees on the top features but ranks `ORGANIZATION_TYPE` higher, because gain favours features with many categories.
 
-### 2. Do secondary tables improve AUC?
+### 2. Does adding secondary tables improve AUC?
 
 ![Feature steps](../outputs/feature_steps_cv_auc.png)
 
@@ -84,7 +137,7 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
   - In the final model the secondary tables hold 42% of total gain.
   - POS and card balances add least: they overlap with instalment history, and only 28% of applicants have a card.
 
-### 3. Does LightGBM outperform logistic regression?
+### 3. How does LightGBM compare with logistic regression?
 
 - **Yes, consistently, but by less than feature engineering:**
   - +0.007 on the application table only;
@@ -99,7 +152,7 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
   - Random forest is clearly weaker (0.768).
 - **Optuna preferred small, heavily regularized trees** (8 leaves, at least 700 rows per leaf). This suits a noisy target where no single feature correlates beyond |0.17|.
 
-### 4. Are there leaking variables?
+### 4. Are some variables leaking information?
 
 - **No leakage found.** Three checks:
   - **Single-feature AUC:** each column alone in a small LightGBM.
@@ -114,7 +167,7 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
   - The two shifted enquiry columns added nothing in CV and were dropped.
   - The Kaggle score fell only 0.003 below holdout, so the model generalizes across the shift.
 
-### 5. How does class imbalance affect the threshold?
+### 5. How does class imbalance affect threshold choice?
 
 ![Threshold trade-off](../outputs/threshold_tradeoff.png)
 
@@ -131,12 +184,24 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
   - F1 treats a missed default and a wrongly declined customer as equally bad.
   - In lending a missed default usually costs much more (lost principal vs lost margin), which pushes the cut-off lower.
   - With misclassification costs `c_fp` and `c_fn`, flag when the probability exceeds `c_fp / (c_fp + c_fn)`.
-  - This rule needs well-calibrated probabilities, which should be checked before production use.
-- **No class weighting or resampling was used.**
-  - AUC only depends on ranking, and unweighted training keeps the outputs on the probability scale.
-  - Only the cut-off needs to adapt to the imbalance.
+  - This rule needs well-calibrated probabilities. The experiment below shows the unweighted model has them.
+- **Should training re-weight the defaults?** Tested with `src/imbalance.py`: the same fixed LightGBM and folds, only `scale_pos_weight` changes.
 
-### 6. Are results stable across folds?
+| Weight on each default | CV AUC | Folds better than 1x | Brier score | Mean predicted (actual 0.081) |
+|---|---|---|---|---|
+| 1x (none) | 0.7894 | - | 0.066 | 0.079 |
+| 3.4x (square root of class ratio) | 0.7901 | 4 of 5 | 0.081 | 0.182 |
+| 11.4x ("balanced") | 0.7887 | 1 of 5 | 0.157 | 0.342 |
+
+![Calibration](../outputs/imbalance_calibration.png)
+
+- **Ranking barely moves** (±0.0007 AUC, about half the fold std), because weighting mostly stretches the scores without reordering applicants.
+- **Probabilities break.** The unweighted model is close to calibrated; balanced weights predict 34% default on average, 4x the truth.
+- **So imbalance is handled by the metric (AUC) and the cut-off, not by re-weighting.**
+  - The final models are unweighted.
+  - Their probabilities can be used directly as PDs for expected-loss pricing.
+
+### 6. Is the model stable across validation folds?
 
 ![Final models](../outputs/final_models_cv_auc.png)
 
@@ -149,7 +214,7 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
   - The blend beats tuned LightGBM in 4 of 5 folds, but by at most 0.0015. Its gain is consistent but small.
 - **Holdout AUC sits slightly above every fold score.** This is expected, since the final model is refit on 25% more data than a CV fold.
 
-### 7. Which customers are misclassified?
+### 7. What types of customers are most often misclassified?
 
 ![Confusion matrix](../outputs/confusion_matrix.png)
 
@@ -178,7 +243,8 @@ Predicting loan default with gradient boosting on Kaggle's Home Credit data (307
 - **Protected attributes:** `CODE_GENDER` is the third most important feature by SHAP, and family status is in the top 10.
   - Many jurisdictions forbid such inputs in credit decisions.
   - A production model would drop them and test the remaining features for proxies (e.g. occupation, organization type).
-- **Calibration:** not checked. A cost-based cut-off or expected-loss calculation would need a calibration curve, and possibly isotonic or Platt scaling.
+- **Calibration:** checked on dev out-of-fold predictions for the fixed LightGBM (close to the diagonal), but not for the tuned model or the blend.
+  - The blend outputs ranks, not probabilities, so expected-loss use would rely on tuned LightGBM, ideally with a holdout calibration check.
 - **The holdout is random, not time-based.** It measures same-population performance. The Kaggle test set covers the shifted case, but only as a single number.
 - **Tuning budget:** the Optuna search ran 23 trials in 100 minutes and plateaued. A wider search or feature selection on the 498 features may add a little more.
 - **The blend's gain (+0.001) is consistent but small.** Whether it is worth three models depends on serving cost.

@@ -20,7 +20,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
   - boosted trees +0.009;
   - tuning +0.004;
   - blending +0.001.
-- Full write-up answering the guide's seven questions: [reports/final_report.md](reports/final_report.md).
+- Full write-up with the gradient boosting and regularization theory, and answers to the guide's seven questions: [reports/final_report.md](reports/final_report.md).
 
 ## EDA highlights (dev set)
 
@@ -94,6 +94,8 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Cut-off:** 0.5 catches only 6% of defaults because just 8% of applicants default.
   - The best-F1 cut-off (**0.171**, set on dev OOF) flags 12% of applicants and catches **45% of defaults** at 29% precision (3.7x the base rate).
   - The right cut-off depends on the cost of a missed default vs a declined good customer.
+- **Class weighting:** up-weighting defaults (3.4x or 11.4x) moves CV AUC by only ±0.0007 but inflates predicted default rates 2-4x.
+  - The unweighted model stays close to calibrated (7.9% predicted vs 8.1% actual), so imbalance is handled by the cut-off instead.
 - **Drivers (SHAP):** external credit scores lead by far. Next come loan term, annuity, bureau debt ratio and remaining POS instalments.
   - Engineered ratios hold **36%** of total gain; secondary tables **42%**.
 - **Fairness flag:** `CODE_GENDER` ranks 3rd by SHAP. A production credit model would drop protected attributes and test for proxies.
@@ -147,6 +149,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── features.py       application ratios, secondary-table aggregates, cached joins
     │   ├── models.py         shared CV routine, all models, early stopping, rank blend
     │   ├── tune.py           Optuna search for LightGBM (run once, results in outputs/)
+    │   ├── imbalance.py      class-weight experiment: AUC and calibration (run once)
     │   ├── evaluate.py       holdout AUC with bootstrap CI, thresholds, error profile, importance by table
     │   ├── submit.py         Kaggle submission files from saved test predictions
     │   └── plots.py          all figures
@@ -167,6 +170,7 @@ unzip data/raw/home-credit-default-risk.zip -d data/raw
 
 pytest tests
 python src/tune.py --trials 60 --timeout 6000   # optional: redo the Optuna search (~1.5 h on CPU)
+python src/imbalance.py                          # optional: class-weight experiment (~12 min)
 (cd notebooks && jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=10800 home_credit_analysis.ipynb)   # ~3 h on CPU, no GPU needed
 python src/submit.py
 kaggle competitions submit -c home-credit-default-risk -f outputs/submission.csv -m "blend"
