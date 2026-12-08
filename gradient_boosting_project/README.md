@@ -6,7 +6,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 6 of 8 done). Results will be added as each stage is finished.
+> Status: in progress (Stage 7 of 8 done). Results will be added as each stage is finished.
 
 ## EDA highlights (dev set)
 
@@ -61,6 +61,31 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - Early stopping uses 10% of each training fold, never the validation fold, so CV scores stay honest.
 - The blend adds only +0.0007: the models rank applicants almost alike (Spearman 0.95-0.97).
 
+## Holdout results (61,503 unseen applicants, used once)
+
+| Model | CV AUC | Holdout AUC | 95% bootstrap CI |
+|---|---|---|---|
+| Logistic regression | 0.7800 | 0.7832 | 0.776-0.790 |
+| XGBoost | 0.7891 | 0.7925 | 0.786-0.799 |
+| CatBoost | 0.7906 | 0.7965 | 0.790-0.803 |
+| **LightGBM, tuned** | 0.7930 | **0.7967** | 0.790-0.803 |
+| **Blend** | 0.7937 | **0.7976** | 0.791-0.804 |
+
+- **CV held up out of sample:** every model gains +0.003 to +0.006 on the holdout (refit on all dev rows), inside the bootstrap interval.
+- LightGBM beats logistic regression by **+0.0135**; average precision is **0.303** vs 0.278 (random: 0.081).
+
+## Threshold, drivers and errors (holdout, tuned LightGBM)
+
+- **Cut-off:** 0.5 catches only 6% of defaults because just 8% of applicants default.
+  - The best-F1 cut-off (**0.171**, set on dev OOF) flags 12% of applicants and catches **45% of defaults** at 29% precision (3.7x the base rate).
+  - The right cut-off depends on the cost of a missed default vs a declined good customer.
+- **Drivers (SHAP):** external credit scores lead by far. Next come loan term, annuity, bureau debt ratio and remaining POS instalments.
+  - Engineered ratios hold **36%** of total gain; secondary tables **42%**.
+- **Fairness flag:** `CODE_GENDER` ranks 3rd by SHAP. A production credit model would drop protected attributes and test for proxies.
+- **Stability:** fold std **0.0012**; the same fold is hardest for 9 of 10 models, so the spread comes from the data, not the model.
+- **Missed defaults look safe:** external score 0.48 vs 0.30 for caught defaults, older, longer employed, fewer late payments; pensioners are over-represented.
+  - The remaining errors need new information, not a better algorithm.
+
 ## Leakage and shift checks
 
 - **No leakage found.** Best single-feature CV AUC is **0.66** (`EXT_SOURCE_3`); the ID column scores **0.50**.
@@ -98,11 +123,12 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── eda.py            variable types, missing summary, anomalies
     │   ├── preprocess.py     anomaly fixes, category encoding, logistic regression pipeline
     │   ├── leakage.py        single-feature AUC, future-date check, adversarial validation
-│   ├── features.py       application ratios, secondary-table aggregates, cached joins
+    │   ├── features.py       application ratios, secondary-table aggregates, cached joins
     │   ├── models.py         shared CV routine, all models, early stopping, rank blend
-│   ├── tune.py           Optuna search for LightGBM (run once, results in outputs/)
+    │   ├── tune.py           Optuna search for LightGBM (run once, results in outputs/)
+    │   ├── evaluate.py       holdout AUC with bootstrap CI, thresholds, error profile, importance by table
     │   └── plots.py          all figures
-    ├── tests/                holdout split, preprocessing, CV and feature checks
+    ├── tests/                holdout split, preprocessing, CV, feature and evaluation checks
     ├── outputs/              figures and result tables
     ├── reports/              written report
     └── requirements.txt

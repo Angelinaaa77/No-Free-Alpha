@@ -196,3 +196,71 @@ def plot_optuna_history(trials, filename="optuna_history.png"):
     ax.set_title("Optuna search for LightGBM")
     ax.legend(loc="lower right")
     return _save(fig, filename)
+
+
+def plot_roc_pr(y, preds, filename="roc_pr_curves.png"):
+    """ROC and precision-recall curves for several models on the same rows."""
+    from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score, roc_curve
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 5))
+    for name, p in preds.items():
+        fpr, tpr, _ = roc_curve(y, p)
+        a1.plot(fpr, tpr, label=f"{name} (AUC {roc_auc_score(y, p):.4f})")
+        prec, rec, _ = precision_recall_curve(y, p)
+        a2.plot(rec, prec, label=f"{name} (AP {average_precision_score(y, p):.3f})")
+    a1.plot([0, 1], [0, 1], color="grey", ls="--", lw=1, label="random")
+    a2.axhline(np.mean(y), color="grey", ls="--", lw=1, label=f"random ({np.mean(y):.3f})")
+    a1.set(xlabel="False positive rate (repaid loans flagged)", ylabel="True positive rate (defaults caught)",
+           title="ROC curve (holdout)")
+    a2.set(xlabel="Recall (share of defaults caught)", ylabel="Precision (flagged who default)",
+           title="Precision-recall curve (holdout)")
+    a1.legend(loc="lower right")
+    a2.legend(loc="upper right")
+    return _save(fig, filename)
+
+
+def plot_threshold(table, chosen, filename="threshold_tradeoff.png"):
+    """Precision, recall and share flagged as the cut-off moves; chosen cut-offs marked."""
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    ax.plot(table["threshold"], table["recall"], label="recall (defaults caught)", color=DEFAULT)
+    ax.plot(table["threshold"], table["precision"], label="precision (flagged who default)", color=REPAID)
+    ax.plot(table["threshold"], table["flagged_share"], label="share of applicants flagged", color="grey")
+    for k, (name, t) in enumerate(sorted(chosen.items(), key=lambda kv: kv[1])):
+        ax.axvline(t, ls="--", lw=1, color="black")
+        ax.text(t, 1.02 + 0.07 * (k % 2), f"{name} ({t:.3f})", ha="center", va="bottom", fontsize=9)
+    ax.set_xscale("log")
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("probability cut-off (log scale)")
+    ax.set_title("Cut-off trade-off on dev out-of-fold predictions", pad=48)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, frameon=False)
+    return _save(fig, filename)
+
+
+def plot_confusion(m, title, filename="confusion_matrix.png"):
+    """Confusion matrix with counts and row shares (row = true outcome)."""
+    cm = np.array([[m["tn"], m["fp"]], [m["fn"], m["tp"]]]).astype(int)
+    share = cm / cm.sum(axis=1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    ax.imshow(share, cmap="Blues", vmin=0, vmax=1)
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, f"{cm[i, j]:,}\n({share[i, j]:.1%} of row)", ha="center", va="center",
+                    color="white" if share[i, j] > 0.5 else "black")
+    ax.set_xticks([0, 1], ["predicted repaid", "predicted default"])
+    ax.set_yticks([0, 1], ["repaid", "defaulted"])
+    ax.grid(False)
+    ax.set_title(title)
+    return _save(fig, filename)
+
+
+def plot_importance(importance, feature_block, block_share, top=25, filename="feature_importance.png"):
+    """Top features by gain, coloured by source table, plus each table's share of total gain."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(15, 8), gridspec_kw={"width_ratios": [2, 1], "wspace": 0.55})
+    top_imp = (importance / importance.sum()).head(top)[::-1]
+    colors = dict(zip(block_share.index, sns.color_palette("tab10", len(block_share))))
+    a1.barh(top_imp.index, top_imp.to_numpy(), color=[colors[feature_block[f]] for f in top_imp.index])
+    a1.set_xlabel("share of total gain")
+    a1.set_title(f"Top {top} features (LightGBM gain)")
+    a2.barh(block_share.index[::-1], block_share.to_numpy()[::-1], color=[colors[b] for b in block_share.index[::-1]])
+    a2.set_xlabel("share of total gain")
+    a2.set_title("Gain by source table")
+    return _save(fig, filename)
