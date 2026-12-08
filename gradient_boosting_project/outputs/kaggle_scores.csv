@@ -1,0 +1,4 @@
+model,holdout_auc,kaggle_public_auc,kaggle_private_auc
+Logistic regression,0.7832,0.78639,0.77846
+LightGBM tuned,0.7967,0.79445,0.79368
+Blend (LightGBM tuned + XGBoost + CatBoost),0.7976,0.79472,0.79451

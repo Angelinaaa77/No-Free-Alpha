@@ -6,7 +6,21 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Target:** binary, **8.07%** default rate
 - **Models:** logistic regression, random forest, LightGBM, XGBoost, CatBoost
 
-> Status: in progress (Stage 7 of 8 done). Results will be added as each stage is finished.
+## Results
+
+| Model | CV AUC | Holdout AUC | Kaggle public | Kaggle private |
+|---|---|---|---|---|
+| Logistic regression | 0.7800 | 0.7832 | 0.7864 | 0.7785 |
+| LightGBM, Optuna-tuned | 0.7930 | 0.7967 | 0.7945 | 0.7937 |
+| **Blend** (LightGBM + XGBoost + CatBoost) | **0.7937** | **0.7976** | **0.7947** | **0.7945** |
+
+- **CV, a one-time 20% holdout and Kaggle's shifted test set agree within 0.006**, with the same model ranking.
+- **Features beat algorithms.** Starting from an application-only logistic regression at 0.747:
+  - engineered features +0.033 (secondary tables +0.025);
+  - boosted trees +0.009;
+  - tuning +0.004;
+  - blending +0.001.
+- Full write-up answering the guide's seven questions: [reports/final_report.md](reports/final_report.md).
 
 ## EDA highlights (dev set)
 
@@ -16,7 +30,7 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - No feature correlates with the target beyond **|0.17|**: the signal is spread out, which suits boosted trees.
 - `DAYS_EMPLOYED = 365243` is a placeholder for **18%** of applicants (pensioners), fixed in preprocessing.
 
-## Results so far (5-fold CV AUC, application table only)
+## Baselines (5-fold CV AUC, application table only)
 
 | Model | CV AUC |
 |---|---|
@@ -38,7 +52,8 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 | + POS_CASH_balance | 468 | 0.7876 | +0.0010 |
 | + credit_card_balance | 500 | **0.7893 ± 0.0007** | +0.0017 |
 
-- Secondary tables add **+0.033 AUC**, and every block improves all 5 folds. That is 4x the gain from switching logistic regression to LightGBM.
+- Feature engineering adds **+0.033 AUC**: **+0.025** from the secondary tables and +0.007 from the ratios. Every block improves all 5 folds.
+- That is over 4x the gain from switching logistic regression to LightGBM (+0.007).
 - Repayment history (`bureau`, installments, earlier applications) beats anything stated on the application.
 - `CREDIT_TERM` (credit / annuity) scores **0.669** alone, vs 0.59 for the loan amount.
 - The two shifted bureau-enquiry columns add nothing in CV (+0.0001 when dropped), so they are removed: **498 final features**.
@@ -86,6 +101,12 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
 - **Missed defaults look safe:** external score 0.48 vs 0.30 for caught defaults, older, longer employed, fewer late payments; pensioners are over-represented.
   - The remaining errors need new information, not a better algorithm.
 
+## Kaggle submission
+
+- `src/submit.py` writes `outputs/submission.csv` (the blend) from the test predictions saved in notebook Section 9.1.
+- **The shift costs little:** dev and test are separable with AUC 0.86, yet the blend loses only 0.003 from holdout to the private leaderboard.
+- Logistic regression loses more (-0.005), so the LightGBM gap widens to **+0.015** on the private leaderboard.
+
 ## Leakage and shift checks
 
 - **No leakage found.** Best single-feature CV AUC is **0.66** (`EXT_SOURCE_3`); the ID column scores **0.50**.
@@ -127,10 +148,11 @@ Predict which loan applicants will default, optimizing **ROC AUC**, on the Kaggl
     │   ├── models.py         shared CV routine, all models, early stopping, rank blend
     │   ├── tune.py           Optuna search for LightGBM (run once, results in outputs/)
     │   ├── evaluate.py       holdout AUC with bootstrap CI, thresholds, error profile, importance by table
+    │   ├── submit.py         Kaggle submission files from saved test predictions
     │   └── plots.py          all figures
     ├── tests/                holdout split, preprocessing, CV, feature and evaluation checks
     ├── outputs/              figures and result tables
-    ├── reports/              written report
+    ├── reports/              final_report.md
     └── requirements.txt
 
 ## Running it
@@ -145,4 +167,7 @@ unzip data/raw/home-credit-default-risk.zip -d data/raw
 
 pytest tests
 python src/tune.py --trials 60 --timeout 6000   # optional: redo the Optuna search (~1.5 h on CPU)
+(cd notebooks && jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=10800 home_credit_analysis.ipynb)   # ~3 h on CPU, no GPU needed
+python src/submit.py
+kaggle competitions submit -c home-credit-default-risk -f outputs/submission.csv -m "blend"
 ```
