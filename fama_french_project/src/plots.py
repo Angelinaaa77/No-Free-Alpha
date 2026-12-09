@@ -264,8 +264,7 @@ def quintile_bars(q: pd.DataFrame, name: str = "quintile_returns", title: str = 
     return _save(fig, name)
 
 
-def cumulative(returns: pd.DataFrame, name: str, title: str, log: bool = True, split: str | None = None,
-               legend_loc: str = "upper left"):
+def cumulative(returns: pd.DataFrame, name: str, title: str, log: bool = True, split: str | None = None):
     fig, ax = plt.subplots(figsize=(10, 5))
     labels = []
     for i, c in enumerate(returns.columns):
@@ -282,7 +281,7 @@ def cumulative(returns: pd.DataFrame, name: str, title: str, log: bool = True, s
         ax.annotate(" out of sample", (pd.Timestamp(split), ax.get_ylim()[1]), va="top", fontsize=9, color=MUTED)
     ax.set_title(title)
     ax.set_ylabel("value of $1")
-    ax.legend(loc=legend_loc, ncol=2)
+    ax.legend(loc="upper left", ncol=2)
     fig.canvas.draw()
     _end_labels(ax, labels)
     return _save(fig, name)
@@ -355,7 +354,7 @@ def sharpe_compare(tbl: pd.DataFrame, name: str, title: str, colors=None):
     ax.set_yticks(y, tbl.index)
     ax.set_xlabel("annualised Sharpe ratio")
     ax.set_title(title)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=len(tbl.columns))
+    ax.legend(loc="lower right")
     return _save(fig, name)
 
 
@@ -368,42 +367,4 @@ def rolling_sharpe(r: pd.DataFrame, window: int = 36, name: str = "rolling_sharp
     ax.set_ylabel(f"{window}-month Sharpe ratio")
     ax.set_title(f"Rolling {window}-month Sharpe ratio")
     ax.legend(ncol=3, fontsize=8)
-    return _save(fig, name)
-
-
-# ---------- extensions ----------
-
-def trial_sharpes(trials: pd.Series, luck_bar: float, highlight: dict[str, float],
-                  name: str = "trial_sharpes", title: str = ""):
-    """Histogram of every strategy's Sharpe, the best Sharpe expected by luck, and chosen strategies."""
-    fig, ax = plt.subplots(figsize=(10, 4.2))
-    ax.hist(trials, bins=np.arange(-0.8, 1.21, 0.1), color="#84b9f3", edgecolor="white", linewidth=2)
-    ax.axvline(luck_bar, color=SERIES[7], linewidth=1.8, linestyle="--")
-    top = ax.get_ylim()[1]
-    ax.annotate(f" best Sharpe expected by luck: {luck_bar:.2f}", (luck_bar, top * 0.97), va="top",
-                fontsize=9, color=INK)
-    for i, (label, v) in enumerate(highlight.items()):
-        ax.axvline(v, ymax=0.35, color=SERIES[i], linewidth=2.5, label=f"{label} ({v:.2f})")
-    ax.set_xlabel("annualised Sharpe ratio, net of costs")
-    ax.set_ylabel("number of strategies")
-    ax.set_title(title)
-    ax.legend(loc="upper left", fontsize=8)
-    return _save(fig, name)
-
-
-def sharpe_ci(tbl: pd.DataFrame, name: str = "sharpe_confidence", title: str = ""):
-    """Forest plot: Sharpe ratio with its bootstrap 95% interval, one row per strategy."""
-    tbl = tbl.iloc[::-1]
-    fig, ax = plt.subplots(figsize=(9, 0.55 * len(tbl) + 1.4))
-    y = np.arange(len(tbl))
-    ax.hlines(y, tbl["ci_low"], tbl["ci_high"], color="#84b9f3", linewidth=4)
-    ax.plot(tbl["sharpe"], y, "o", color="#1757ac", markersize=8, markeredgecolor="white", markeredgewidth=2)
-    for yi, (_, row) in zip(y, tbl.iterrows()):
-        ax.annotate(f"{row['sharpe']:.2f}  [{row['ci_low']:.2f}, {row['ci_high']:.2f}]",
-                    (row["ci_high"], yi), xytext=(6, 0), textcoords="offset points", va="center", fontsize=8)
-    ax.axvline(0, color=GRAY, linewidth=0.8)
-    ax.set_yticks(y, tbl.index)
-    ax.set_xlabel("annualised Sharpe ratio (dot) and bootstrap 95% interval")
-    ax.set_xlim(right=tbl["ci_high"].max() + 0.6)
-    ax.set_title(title)
     return _save(fig, name)

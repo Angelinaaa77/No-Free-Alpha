@@ -73,30 +73,6 @@ def load_factors(start: str = "1963-07-01", end: str | None = None) -> pd.DataFr
     return f.loc[start:end, ["MKT", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]]
 
 
-DAILY_FACTORS = FRENCH / "daily_factors.csv"
-
-
-def download_daily_factors(force: bool = False) -> None:
-    """Daily FF5 + momentum factors in percent, as published (for realized variance)."""
-    import pandas_datareader.data as web
-
-    if DAILY_FACTORS.exists() and not force:
-        return
-    ff5 = web.DataReader("F-F_Research_Data_5_Factors_2x3_daily", "famafrench", start="1963-07-01")[0]
-    mom = web.DataReader("F-F_Momentum_Factor_daily", "famafrench", start="1963-07-01")[0]
-    df = ff5.join(mom, how="inner")
-    df.index.name = "Date"
-    df.to_csv(DAILY_FACTORS)
-
-
-def load_daily_factors() -> pd.DataFrame:
-    """Daily MKT, SMB, HML, RMW, CMA, MOM and RF in decimals."""
-    df = pd.read_csv(DAILY_FACTORS, index_col=0, parse_dates=True)
-    df.columns = [c.strip() for c in df.columns]
-    df = df.where(df > -99.99) / 100
-    return df.rename(columns={"Mkt-RF": "MKT", "Mom": "MOM"})[["MKT", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]]
-
-
 def load_ff3_factors() -> pd.DataFrame:
     """The three-factor file (its SMB uses only the size/book-to-market sort)."""
     return load_french("F-F_Research_Data_Factors").rename(columns={"Mkt-RF": "MKT"})
@@ -193,6 +169,5 @@ def stock_excess_returns(tickers: list[str], rf: pd.Series) -> pd.DataFrame:
 
 if __name__ == "__main__":
     download_french()
-    download_daily_factors()
     download_prices()
     print("done")

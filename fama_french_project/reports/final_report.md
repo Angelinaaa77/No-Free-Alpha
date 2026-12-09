@@ -1,6 +1,6 @@
 # Fama-French Multi-Factor Model and Factor Strategy: Final Report
 
-Two stages: (1) replicate the Fama-French factor models and test how well they explain US stock returns; (2) design new factors for the S&P 500, blend them into a score and backtest a long-short strategy honestly. Three research extensions then address the weaknesses found: residual signals, volatility management and a multiple-testing check.
+Two stages: (1) replicate the Fama-French factor models and test how well they explain US stock returns; (2) design new factors for the S&P 500, blend them into a score and backtest a long-short strategy honestly.
 
 ## Summary
 
@@ -13,20 +13,16 @@ Two stages: (1) replicate the Fama-French factor models and test how well they e
 | Same factor, in vs out of sample | Sharpe **0.93** (2011-2018) → **0.13** (2019-2026) |
 | Alpha vs FF5 + MOM | 2.0%/yr, **t = 1.1**: mostly repackaged profitability (RMW beta 0.94) |
 | Survivorship bias, S&P 500 2011-2026 | today's members earned **17.5%/yr** vs **13.6%** for the real point-in-time index |
-| Volatility-managed Defensive Quality | Sharpe **0.70**, max drawdown **−12%**, 95% interval 0.20 to 1.17 |
-| Multiple testing, 53 strategies tried | best Sharpe expected by luck **0.61**; no strategy clears DSR > 0.95 or t > 3 |
 
 - **Multi-factor models clearly beat CAPM,** but no model prices everything. Small growth stocks and industries stay mispriced.
 - **The new factor works across all 10 industries and survives high costs,** but most of it is known profitability exposure, and its in-sample Sharpe fell by 85% out of sample.
 - **Getting the data right mattered more than the signal.** On a survivorship-biased universe the same factor has Sharpe −0.08; without beta hedging, −0.15.
-- **Volatility management is the one change that strengthens the evidence:** replicated on 60 years of momentum and profitability (alpha t = 5.6 and 3.2), it raises Defensive Quality's Sharpe from 0.40 to 0.70.
-- **The Deflated Sharpe Ratio explains the out-of-sample decay:** the in-sample pick (Sharpe 0.93) sat right at the best Sharpe expected by luck among 45 designs (0.95).
 
 ## Data
 
 | Source | What | Use |
 |---|---|---|
-| Ken French Data Library (via `pandas-datareader`) | Mkt-RF, SMB, HML, RMW, CMA, Mom, RF (monthly, and daily for realized variance); 6 and 25 size × B/M portfolios; 10 industries; decile sorts on B/M, E/P, OP, INV, variance, prior return; SIC → 12-industry map | Stage 1; survivorship-free check |
+| Ken French Data Library (via `pandas-datareader`) | Mkt-RF, SMB, HML, RMW, CMA, Mom, RF; 6 and 25 size × B/M portfolios; 10 industries; decile sorts on B/M, E/P, OP, INV, variance, prior return; SIC → 12-industry map | Stage 1; survivorship-free check |
 | Yahoo Finance (`yfinance`) | daily adjusted and split-adjusted closes, splits, 1999-2026 | returns, momentum, volatility, beta, market cap |
 | SEC EDGAR XBRL company facts | 10-K net income, equity, assets, liabilities, operating income; share counts; SIC codes | point-in-time fundamentals |
 | github.com/fja05680/sp500 | daily S&P 500 member lists since 1996 | point-in-time universe |
@@ -73,18 +69,7 @@ Two stages: (1) replicate the Fama-French factor models and test how well they e
 - **Backtesting bias:**
   - **look-ahead bias:** using data not yet public. Fixed with SEC filing dates and month-t signals for month-t+1 returns;
   - **survivorship bias:** testing only firms that survived to today. Fixed with point-in-time membership;
-  - **data snooping:** choosing the design that looked best in the same data. Fixed with a 2011-2018 / 2019-2026 split, and measured with the Deflated Sharpe Ratio.
-
-### Extensions
-
-- **Residual return:** the part of a stock's return the factors do not explain, $\varepsilon_{i,t}$ from a rolling FF3 regression. A signal on residuals bets on the stock, not on the factors.
-  - **Residual momentum** (Blitz, Huij & Martens 2011): sum of the last 11 monthly residuals (skipping the latest), divided by their standard deviation.
-  - **Idiosyncratic volatility** (Ang et al. 2006): standard deviation of the residuals.
-- **Volatility management** (Moreira & Muir 2017): hold $c / RV_{t}$ of the factor in month t+1, where $RV_t$ is the realized variance of its daily returns in month t. Volatility is persistent but expected returns do not rise with it, so return per unit of risk improves.
-- **Block bootstrap:** resample 6-month blocks of returns 10,000 times to get a 95% interval for the Sharpe ratio without assuming normal, independent returns.
-- **Harvey-Liu-Zhu hurdle:** after hundreds of published factors, a new one needs **t > 3**, not 2.
-- **Probabilistic Sharpe Ratio (PSR):** probability that the true Sharpe exceeds a benchmark $SR^*$, given T, skewness $\gamma_3$ and kurtosis $\gamma_4$: $\Phi\left(\frac{(\widehat{SR}-SR^*)\sqrt{T-1}}{\sqrt{1-\gamma_3\widehat{SR}+\frac{\gamma_4-1}{4}\widehat{SR}^2}}\right)$.
-- **Deflated Sharpe Ratio (DSR,** Bailey & López de Prado 2014**):** PSR with $SR^*$ = the best Sharpe expected by luck among N zero-skill trials, $\sigma_{SR}\left[(1-\gamma)\Phi^{-1}(1-\tfrac{1}{N}) + \gamma\Phi^{-1}(1-\tfrac{1}{Ne})\right]$, with $\gamma$ = Euler's constant. Correlated trials count as $N_{eff} = \bar\rho + (1-\bar\rho)N$.
+  - **data snooping:** choosing the design that looked best in the same data. Fixed with a 2011-2018 / 2019-2026 split.
 
 ## Stage 1: replication
 
@@ -252,68 +237,6 @@ Two stages: (1) replicate the Fama-French factor models and test how well they e
 
 - Classic premiums faded after 2010; **profitability is the only one that got stronger**, matching the Stage 2 result.
 
-## Research extensions
-
-### Residual signals
-
-| Beta-neutral, net, 2011-2026 | Sharpe | Out of sample | Max DD | Alpha t (FF6) |
-|---|---|---|---|---|
-| Defensive Quality | 0.40 | 0.13 | −30% | 1.1 |
-| **Residual Defensive Quality** (idiosyncratic vol + ROE + profitability) | **0.44** | **0.25** | **−19%** | **1.7** |
-| Low volatility | 0.36 | 0.15 | −41% | 0.5 |
-| **Low idiosyncratic vol** | **0.43** | **0.22** | **−25%** | **1.4** |
-| Momentum | 0.03 | 0.10 | −36% | −1.3 |
-| Residual momentum | −0.06 | 0.05 | −34% | −1.7 |
-
-- **Residualizing volatility helps:** less known risk (R² 0.32 vs 0.40), higher alpha t, shallower drawdowns.
-- **Residual momentum fails**, like raw momentum: large-cap momentum has not paid since 2011.
-
-![Residual signals](../outputs/residual_cumulative.png)
-
-### Volatility-managed factors
-
-| Ken French factors, 1963-2026 | Sharpe | Vol-managed Sharpe | Alpha vs original, %/yr | t |
-|---|---|---|---|---|
-| MOM | 0.49 | **0.97** | 10.5 | **5.6** |
-| RMW | 0.36 | **0.56** | 2.9 | **3.2** |
-| MKT | 0.47 | 0.44 | 2.1 | 1.3 |
-| HML | 0.35 | 0.35 | 1.3 | 1.2 |
-| CMA | 0.42 | 0.33 | 0.4 | 0.6 |
-| SMB | 0.21 | 0.16 | 0.2 | 0.2 |
-
-- **Replicated for momentum and profitability**, not for the other factors after 1963.
-
-| Beta-neutral, net, 2011-2026 | Sharpe | In sample | Out of sample | Max DD | Costs %/yr | Alpha t (FF6) |
-|---|---|---|---|---|---|---|
-| Defensive Quality | 0.40 | 0.93 | 0.13 | −30% | 0.4 | 1.1 |
-| **Defensive Quality, vol-managed** | **0.70** | 1.11 | 0.12 | **−12%** | 0.9 | **2.3** |
-| Residual Defensive Quality | 0.44 | 0.81 | 0.25 | −19% | 0.4 | 1.7 |
-| **Residual Defensive Quality, vol-managed** | 0.66 | 0.82 | **0.44** | **−11%** | 0.9 | **2.5** |
-
-- **No look-ahead:** the scaling constant is set on 2011-2018; the scale is capped at 3× and every size change pays 10 bps.
-- **Halves the bad years** (2025: −13% → −6%; 2016: −9% → −4%) but misses rebounds (2021: +16% → +3%).
-- **Moreira-Muir alpha** of the managed over the unmanaged strategy: 3.1%/yr, t = 2.2.
-
-![Volatility management](../outputs/vol_managed_cumulative.png)
-
-### Multiple testing
-
-- **53 strategies were tried** (45 effective after correlation). Best Sharpe expected by luck: **0.61**.
-
-| Net, 2011-2026 | Sharpe | Bootstrap 95% interval | t | PSR | DSR |
-|---|---|---|---|---|---|
-| Defensive Quality | 0.40 | −0.06 to 0.89 | 1.6 | 0.94 | 0.21 |
-| Residual Defensive Quality | 0.44 | −0.03 to 0.94 | 1.7 | 0.96 | 0.25 |
-| Low idiosyncratic vol | 0.43 | 0.01 to 0.89 | 1.7 | 0.96 | 0.24 |
-| **Defensive Quality, vol-managed** | **0.70** | **0.20 to 1.17** | **2.8** | **1.00** | **0.66** |
-| Residual Defensive Quality, vol-managed | 0.66 | 0.16 to 1.09 | 2.6 | 1.00 | 0.59 |
-
-![Sharpe ratios of all strategies tried](../outputs/trial_sharpes.png)
-
-- **The selection step:** in 2011-2018 the luck bar among 45 designs was 0.95; Defensive Quality's in-sample Sharpe was 0.93 (DSR 0.49). Picking it was no better than picking the luckiest design, so the 85% decay out of sample is what multiple testing predicts.
-- **No strategy clears DSR > 0.95 or t > 3.** Volatility management is the only change whose interval excludes zero.
-- The strongest evidence comes from outside this search: the 60-year Ken French results for profitability and momentum.
-
 ## Guide questions
 
 | Question | Answer |
@@ -321,11 +244,11 @@ Two stages: (1) replicate the Fama-French factor models and test how well they e
 | Does the multi-factor model explain returns better than CAPM? | **Yes:** R² 0.73 → 0.92 and mean abs alpha 2.3% → 1.0%/yr on the 25 portfolios. |
 | Which factors dominate the portfolio's risk? | **The market** (8-41% of stock variance, 41-89% of industry variance). |
 | Is alpha still significant after adding factors? | **Jointly, yes** (GRS rejects; small growth −3%/yr). Individually it vanishes for PG and JNJ but not for AAPL, AMZN, GOOG. |
-| Does the new factor work out of sample? | **Weakly:** Sharpe 0.93 → 0.13. The Deflated Sharpe Ratio shows why: the in-sample pick was no better than the luckiest of 45 designs (DSR 0.49). |
-| Is performance robust across sectors and time periods? | **Across sectors yes; across time no.** Volatility management halves the bad years (2025: −13% → −6%). |
+| Does the new factor work out of sample? | **Weakly:** Sharpe 0.93 → 0.13. |
+| Is performance robust across sectors and time periods? | **Across sectors yes; across time no.** |
 | How much turnover does the strategy require? | **8% a month** for Defensive Quality; 27% for momentum. |
 | Does transaction cost remove the excess return? | **No** for Defensive Quality (0.27 at 50 bps); **yes** for momentum (negative from 20 bps). |
-| Is the factor just a repackaged version of value, momentum or size? | **Mostly repackaged profitability (RMW) plus low beta;** alpha t = 1.1. Residual and vol-managed versions reach t = 1.7-2.5, still below t > 3. |
+| Is the factor just a repackaged version of value, momentum or size? | **Mostly repackaged profitability (RMW) plus low beta;** alpha t = 1.1. |
 
 ## Expected outputs checklist
 
@@ -343,15 +266,11 @@ Two stages: (1) replicate the Fama-French factor models and test how well they e
 | Turnover chart | `outputs/turnover.png`, `outputs/cost_sensitivity.png` |
 | Factor correlation matrix | `outputs/factor_correlation.png`, `outputs/factor_correlation_new_vs_ff.png`, `outputs/signal_correlation.png` |
 | Performance comparison vs S&P 500 | `outputs/cumulative_vs_sp500.png` |
-| *Extension:* residual signals | `outputs/residual_factors.csv`, `outputs/residual_cumulative.png` |
-| *Extension:* volatility management | `outputs/vol_managed_french.*`, `outputs/vol_managed_strategies.csv`, `outputs/vol_managed_cumulative.png`, `outputs/vol_managed_drawdowns.png` |
-| *Extension:* multiple testing | `outputs/significance.csv`, `outputs/sharpe_confidence.png`, `outputs/trial_sharpes.*`, `outputs/all_trials.csv` |
 
 ## Limitations
 
 - **Missing delisted firms:** ~170 members of 2010 were later acquired or went bankrupt and have no free price data. CRSP would include them with delisting returns.
 - **Ticker-based lookup:** former members are matched to SEC filings by today's ticker; reused tickers are screened out by price coverage, but a few mismatches may remain.
 - **Prices:** Yahoo adjusted closes, not tradable quotes. Costs are a flat 10 bps; no short-borrow fees or market impact.
-- **Short sample:** 16 years gives t-stats around 1.6 for a Sharpe of 0.4; no strategy clears t > 3. A real research process would need a longer, cleaner universe.
-- **Trial count is a lower bound:** it counts every backtest run in this study, not ideas rejected before coding.
+- **Short sample:** 16 years gives t-stats around 1 for a Sharpe of 0.4. A real research process would need a longer, cleaner universe.
 - **Analyst revisions** were not tested: I/B/E/S data is not free.
