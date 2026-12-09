@@ -1,0 +1,4 @@
+# Raw SEC EDGAR company facts (~150 MB): re-download with src/sec.py
+data/raw/
+# Stock-month panel, rebuilt automatically from the files below
+data/processed/panel.parquet
