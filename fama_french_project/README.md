@@ -4,6 +4,7 @@ Two stages, following the project guide:
 
 1. **Replication:** fit CAPM, Fama-French 3, Carhart and Fama-French 5 to US portfolio and stock returns, 1963-2026, and test how well each explains them.
 2. **New factors:** build 8 stock factors for the S&P 500 from prices and SEC filings, blend them into scores and backtest long-short portfolios, 2011-2026, net of costs and free of look-ahead and survivorship bias.
+3. **Research extensions:** residual (factor-hedged) signals, volatility-managed factors, and a multiple-testing check (bootstrap, t > 3 hurdle, Deflated Sharpe Ratio) over every strategy tried.
 
 ## Results
 
@@ -34,13 +35,26 @@ Two stages, following the project guide:
   - on that biased universe Defensive Quality has Sharpe −0.08;
   - without beta hedging it has Sharpe −0.15.
 
-Full write-up, with all the theory, both stages and answers to the guide's eight questions: [reports/final_report.md](reports/final_report.md).
+| Extensions (2011-2026, net) | Sharpe | 95% interval | Out of sample | Max DD | Deflated Sharpe |
+|---|---|---|---|---|---|
+| Defensive Quality | 0.40 | −0.06 to 0.89 | 0.13 | −30% | 0.21 |
+| Residual Defensive Quality | 0.44 | −0.03 to 0.94 | 0.25 | −19% | 0.25 |
+| **Defensive Quality, vol-managed** | **0.70** | **0.20 to 1.17** | 0.12 | **−12%** | **0.66** |
+| Residual Defensive Quality, vol-managed | 0.66 | 0.16 to 1.09 | **0.44** | −11% | 0.59 |
+
+- **Volatility management** (Moreira-Muir) replicates on 60 years of Ken French data for momentum (Sharpe 0.49 → 0.97, alpha t = 5.6) and profitability (t = 3.2), and lifts Defensive Quality's Sharpe to 0.70.
+- **Residual signals** (ranking on returns FF3 cannot explain) give a cleaner factor: higher alpha t, shallower drawdown, better out of sample. Residual momentum fails.
+- **Multiple testing:** across all **53 strategies** tried, the best Sharpe expected by luck is **0.61**.
+  - The in-sample pick sat right at the luck bar (DSR 0.49), which explains its out-of-sample decay.
+  - No strategy clears DSR > 0.95 or t > 3.
+
+Full write-up, with all the theory, both stages, the extensions and answers to the guide's eight questions: [reports/final_report.md](reports/final_report.md).
 
 ## Data
 
 | Source | What | How it is fetched |
 |---|---|---|
-| [Ken French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) | factors, 6 / 25 size × B/M portfolios, 10 industries, decile sorts, SIC → 12-industry map | `pandas-datareader`, `src/data.py` |
+| [Ken French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) | monthly and daily factors, 6 / 25 size × B/M portfolios, 10 industries, decile sorts, SIC → 12-industry map | `pandas-datareader`, `src/data.py` |
 | Yahoo Finance | daily adjusted and split-adjusted closes and splits, 1999-2026, 647 tickers | `yfinance`, `src/data.py` |
 | [SEC EDGAR XBRL](https://www.sec.gov/edgar/sec-api-documentation) | 10-K fundamentals with filing dates, share counts, SIC codes | `requests`, `src/sec.py` |
 | [fja05680/sp500](https://github.com/fja05680/sp500) | daily S&P 500 member lists since 1996 | downloaded once to `data/sp500_membership.csv` |
@@ -60,7 +74,8 @@ Full write-up, with all the theory, both stages and answers to the guide's eight
 8. Construction choice (plain, sector-, beta-neutral) and factor selection on 2011-2018
 9. Backtests: performance, vs S&P 500, heatmap, drawdowns, turnover, costs
 10. Spanning regressions, sector and time robustness, Ken French long-history check
-11. Final report and guide questions
+11. Extensions: residual signals, volatility management, multiple testing
+12. Final report and guide questions
 
 ## Structure
 
@@ -72,7 +87,7 @@ Full write-up, with all the theory, both stages and answers to the guide's eight
     │   ├── raw/                 SEC company facts json (not in git, ~150 MB)
     │   ├── constituents.csv     current S&P 500 members
     │   └── sp500_membership.csv historical S&P 500 members
-    ├── notebooks/               fama_french_analysis.ipynb (sections 1-16)
+    ├── notebooks/               fama_french_analysis.ipynb (sections 1-19)
     ├── src/
     │   ├── data.py              French and Yahoo download and loading, excess returns
     │   ├── sec.py               CIK lookup, SEC company facts, point-in-time fundamentals and shares
@@ -81,8 +96,9 @@ Full write-up, with all the theory, both stages and answers to the guide's eight
     │   ├── signals.py           stock-month panel, universes, factor scores
     │   ├── backtest.py          quintile sorts, long-short and beta-neutral weights, turnover and costs
     │   ├── study.py             Stage 2 experiments: construction grid, selection, robustness
+    │   ├── extensions.py        residual signals, volatility management, bootstrap, PSR and Deflated Sharpe
     │   └── plots.py             all figures
-    ├── tests/                   regression, replication, backtest and look-ahead checks
+    ├── tests/                   regression, replication, backtest, look-ahead and multiple-testing checks
     ├── outputs/                 figures and result tables
     ├── reports/                 final_report.md
     └── requirements.txt
@@ -97,7 +113,7 @@ python src/data.py     # Ken French files and Yahoo prices (~5 min)
 python src/sec.py      # SEC company facts for ~630 firms (~10 min, rate-limited) and fundamentals
 
 pytest tests
-(cd notebooks && jupyter nbconvert --to notebook --execute --inplace fama_french_analysis.ipynb)   # ~1 min
+(cd notebooks && jupyter nbconvert --to notebook --execute --inplace fama_french_analysis.ipynb)   # ~2 min
 ```
 
 - The processed data is in git, so the notebook runs without the downloads; `data/raw/` is only needed to rebuild fundamentals.
