@@ -1,4 +1,4 @@
-# StockMarket Projects
+# No Free Alpha
 
 Five quant projects on asset pricing, volatility, stat arb and machine learning.
 Each one asks a clear question, tests it out of sample, and reports what failed as well as what worked.
